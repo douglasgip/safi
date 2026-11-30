@@ -85,7 +85,6 @@
     .t-otb input.cel:focus { outline: none; border-color: #38bdf8; background: rgba(56,189,248,0.08); }
     .t-otb input.cel.pend { border-color: rgba(251,191,36,0.6); background: rgba(251,191,36,0.08); }
     .t-otb input.cel.err { border-color: #f87171; background: rgba(248,113,113,0.12); }
-    .t-otb td.cons { color: #94a3b8; }
     .t-otb .vz { color: #334155; }
     .ot-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 150; display: none; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: rgba(8,11,20,0.96); border-top: 1px solid rgba(251,191,36,0.35); backdrop-filter: blur(10px); }
     .ot-barra.on { display: flex; }
@@ -130,7 +129,7 @@
     </div>
     <div class="cards" id="cards"></div>
     <div id="blocos"></div>
-    <div class="nota">Linhas <b>informativas</b> (Investimentos, FINIMP…) aparecem para consulta e ficam fora da soma. "Consolidado" soma as duas empresas do bloco. Máximo de 12 meses por vez.</div>
+    <div class="nota">Linhas <b>informativas</b> (Investimentos, FINIMP…) aparecem para consulta e ficam fora da soma. Máximo de 12 meses por vez.</div>
   </main>
 
   <div class="ot-barra" id="ot-barra">
@@ -224,6 +223,17 @@
       return r;
     }
 
+    // Entradas, saídas e saldo de UM mês, por bloco e somando os blocos (cards do topo = mês atual, 30/11/2026).
+    function resumoMes(blocos, linhas, val, mes) {
+      const out = { ent: 0, sai: 0, saldo: 0 };
+      blocos.forEach(B => {
+        const r = calcularBloco(linhas.filter(l => l.bloco === B.id), val, B.empresas.map(e => e[0]), [mes]).total[mes];
+        out[B.id] = r;
+        out.ent += r.ent; out.sai += r.sai; out.saldo += r.saldo;
+      });
+      return out;
+    }
+
     // Só grava o que mudou: compara o que veio do banco com o que foi digitado (null = célula apagada).
     function alteracoes(original, editado) {
       const gravar = [], apagar = [];
@@ -241,6 +251,7 @@
     let VAL = {};      // valores do banco no período
     let EDIT = {};     // digitado e ainda não salvo
     let MESES = [];
+    let VAL_ATUAL = {}; // valores do mês atual (para os cards, quando o mês atual não está no período da tabela)
 
     function efetivos() {
       const v = Object.assign({}, VAL);
@@ -261,6 +272,12 @@
       VAL = {};
       out.forEach(r => { VAL[chave(r.linha_id, r.empresa, r.mes)] = Number(r.valor); });
     }
+    async function buscarMesAtual() {
+      const { data, error } = await sb.from('otb_valores').select('linha_id,empresa,mes,valor').eq('mes', mesAtual(0) + '-01');
+      if (error) throw error;
+      VAL_ATUAL = {};
+      data.forEach(r => { VAL_ATUAL[chave(r.linha_id, r.empresa, r.mes)] = Number(r.valor); });
+    }
     async function buscarLinhas() {
       const { data, error } = await sb.from('otb_linhas').select('*').order('ordem');
       if (error) throw error;
@@ -276,20 +293,16 @@
       const val = efetivos(), lin = linhasDo(B.id).filter(l => l.ativo), n = MESES.length;
       const emps = B.empresas.map(e => e[0]);
       let h = '<thead><tr class="grp"><th></th>' + B.empresas.map(e => '<th colspan="' + n + '" class="sep">' + e[1] + '</th>').join('') +
-        '<th colspan="' + n + '" class="sep">Consolidado</th></tr><tr><th>Fluxo financeiro projetado</th>' +
-        [0, 1, 2].map(() => MESES.map((m, i) => '<th class="r' + (i === 0 ? ' sep' : '') + '">' + rotMes(m) + '</th>').join('')).join('') + '</tr></thead><tbody>';
-      const cols = n * 3 + 1;
+        '</tr><tr><th>Fluxo financeiro projetado</th>' +
+        emps.map(() => MESES.map((m, i) => '<th class="r' + (i === 0 ? ' sep' : '') + '">' + rotMes(m) + '</th>').join('')).join('') + '</tr></thead><tbody>';
+      const cols = n * emps.length + 1;
       const linhaDados = l => {
         let s = '<tr><td>' + esc(l.nome) + '</td>';
         emps.forEach(emp => MESES.forEach(m => { const k = chave(l.id, emp, m); s += celula(k, val[k]); }));
-        MESES.forEach(m => {
-          const vs = emps.map(emp => val[chave(l.id, emp, m)]).filter(v => v != null);
-          s += '<td class="r cons" data-cons="' + l.id + '|' + m + '">' + (vs.length ? fmt(vs.reduce((a, b) => a + b, 0)) : '') + '</td>';
-        });
         return s + '</tr>';
       };
       const linhaTot = (rot, campo, cls) => '<tr class="' + cls + '"><td>' + rot + '</td>' +
-        [...emps, 'total'].map(emp => MESES.map((m, i) => '<td class="r' + (i === 0 ? ' sep' : '') + '" data-t="' + B.id + '|' + emp + '|' + m + '|' + campo + '"></td>').join('')).join('') + '</tr>';
+        emps.map(emp => MESES.map((m, i) => '<td class="r' + (i === 0 ? ' sep' : '') + '" data-t="' + B.id + '|' + emp + '|' + m + '|' + campo + '"></td>').join('')).join('') + '</tr>';
       const sec = (rot) => '<tr class="sec"><td colspan="' + cols + '">' + rot + '</td></tr>';
       h += sec('Entradas') + lin.filter(l => l.tipo === 'e').map(linhaDados).join('') + linhaTot('Total de entradas', 'ent', 'tot');
       h += sec('Saídas') + lin.filter(l => l.tipo === 's').map(linhaDados).join('') + linhaTot('Total de saídas', 'sai', 'tot');
@@ -316,21 +329,14 @@
         td.classList.toggle('neg', campo === 'saldo' && v < 0);
         td.classList.toggle('pos', campo === 'saldo' && v > 0);
       });
-      document.querySelectorAll('[data-cons]').forEach(td => {
-        const [id, m] = td.dataset.cons.split('|');
-        const B = BLOCOS.find(x => x.id === (LINHAS.find(l => l.id === id) || {}).bloco);
-        const vs = B ? B.empresas.map(e => val[chave(id, e[0], m)]).filter(v => v != null) : [];
-        td.textContent = vs.length ? fmt(vs.reduce((a, b) => a + b, 0)) : '';
-      });
-      // Cards: o período inteiro, os dois blocos juntos
-      const porMes = MESES.map(m => ({ m, ent: tot.ecom.total[m].ent + tot.lojas.total[m].ent, sai: tot.ecom.total[m].sai + tot.lojas.total[m].sai, saldo: tot.ecom.total[m].saldo + tot.lojas.total[m].saldo }));
-      const soma = c => porMes.reduce((a, x) => a + x[c], 0);
-      const pior = porMes.reduce((a, x) => (a == null || x.saldo < a.saldo ? x : a), null);
+      // Cards: sempre o MÊS ATUAL (vigente), e-commerce + lojas, qualquer que seja o período da tabela.
+      // Com o mês atual na tabela, usa o que está na tela (inclusive o digitado e ainda não salvo).
+      const mesCard = mesAtual(0) + '-01';
+      const rm = resumoMes(BLOCOS, LINHAS, MESES.includes(mesCard) ? efetivos() : VAL_ATUAL, mesCard);
       const card = (lab, v, s, hi) => '<div class="card' + (hi ? ' hi' : '') + '"><div class="card-l">' + lab + '</div><div class="card-v ' + (v < 0 ? 'neg' : '') + '">' + brl(v) + '</div><div class="card-s">' + s + '</div></div>';
-      const per = MESES.length === 1 ? rotMes(MESES[0]) : rotMes(MESES[0]) + ' a ' + rotMes(MESES[MESES.length - 1]);
-      g('cards').innerHTML = card('Saldo do período', soma('saldo'), 'E-commerce + lojas · ' + per, true) +
-        card('Entradas do período', soma('ent'), per) + card('Saídas do período', soma('sai'), per) +
-        (pior ? card('Mês mais apertado', pior.saldo, rotMes(pior.m) + ' · E-commerce ' + brl(tot.ecom.total[pior.m].saldo) + ' · Lojas ' + brl(tot.lojas.total[pior.m].saldo)) : '');
+      const mm = rotMes(mesCard);
+      g('cards').innerHTML = card('Saldo de ' + mm, rm.saldo, 'E-commerce ' + brl(rm.ecom.saldo) + ' · Lojas ' + brl(rm.lojas.saldo), true) +
+        card('Entradas de ' + mm, rm.ent, 'E-commerce + lojas') + card('Saídas de ' + mm, rm.sai, 'E-commerce + lojas');
     }
     function atualizarBarra() {
       const a = alteracoes(VAL, EDIT), n = a.gravar.length + a.apagar.length;
@@ -385,7 +391,7 @@
           if (error) throw error;
         }
         EDIT = {};
-        await buscarValores();
+        await Promise.all([buscarValores(), buscarMesAtual()]);
         render();
       } catch (err) {
         alert('Não consegui salvar: ' + (err.message || err));
@@ -493,7 +499,7 @@
       try { const p = JSON.parse(localStorage.getItem(PERIODO_KEY) || 'null'); if (p && p[0] && p[1]) { de = p[0]; ate = p[1]; } } catch (e) {}
       MESES = mesesEntre(de, ate);
       g('ot-de').value = MESES[0].slice(0, 7); g('ot-ate').value = MESES[MESES.length - 1].slice(0, 7);
-      try { await Promise.all([buscarLinhas(), buscarValores()]); } catch (err) { g('ot-loading').textContent = 'Erro ao carregar: ' + (err.message || err); return; }
+      try { await Promise.all([buscarLinhas(), buscarValores(), buscarMesAtual()]); } catch (err) { g('ot-loading').textContent = 'Erro ao carregar: ' + (err.message || err); return; }
       g('ot-loading').style.display = 'none';
       g('ot-main').style.display = 'block';
       render();

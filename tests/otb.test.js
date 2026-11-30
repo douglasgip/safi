@@ -101,3 +101,24 @@ test('OTB: ligado no menu (setor Financeiro), rota /fluxo-otb e a tela temporár
   assert.doesNotMatch(sidebar, /tmp_fluxo/);
   assert.doesNotMatch(vercel, /temp-fluxo-financeiro/);
 });
+
+// 30/11: cards do topo sempre do MÊS ATUAL (vigente), qualquer que seja o período da tabela; sem colunas Consolidado.
+test('OTB: cards do topo = só o mês atual (e-commerce + lojas), mesmo com outro período na tabela', () => {
+  const resumoMes = extrairFuncao(codigo, 'resumoMes', { calcularBloco });
+  const BL = [{ id: 'ecom', empresas: [['GIP'], ['EP']] }, { id: 'lojas', empresas: [['ISA'], ['VIA']] }];
+  const linhas = ECOM.linhas.map(l => ({ ...l, bloco: 'ecom' })).concat([{ id: 'LJ', nome: 'Vendas', tipo: 'e', ordem: 0, ativo: true, bloco: 'lojas' }]);
+  const val = { ...ECOM.val, [chave('LJ', 'ISA', '2026-11-01')]: 1000, [chave('LJ', 'VIA', '2026-12-01')]: 99 };
+  const r = j(resumoMes(BL, linhas, val, '2026-11-01'));
+  assert.strictEqual(r.ecom.saldo, 149630);
+  assert.strictEqual(r.lojas.saldo, 1000, 'dezembro da Via não entra no card de novembro');
+  assert.strictEqual(r.saldo, 150630);
+  assert.strictEqual(r.ent, 626890 + 110220 + 1000);
+  assert.match(codigo, /const mesCard = mesAtual\(0\) \+ '-01'/);
+  assert.match(codigo, /MESES\.includes\(mesCard\) \? efetivos\(\) : VAL_ATUAL/);
+});
+
+test('OTB: sem as colunas "Consolidado" na tabela', () => {
+  assert.doesNotMatch(html, />Consolidado</);
+  assert.doesNotMatch(codigo, /data-cons/);
+  assert.doesNotMatch(html, /"Consolidado" soma/);
+});
