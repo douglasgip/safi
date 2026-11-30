@@ -150,3 +150,22 @@ test('meta: imagem quase quadrada (título em cima, total à esquerda, operaçõ
   assert.match(f, /const W = 3 \* m \+ 2 \* col, H = 3 \* m \+ topo\.height \+ alto;/);
   assert.match(f, /g\.drawImage\(ops, 2 \* m \+ col/);
 });
+
+// 30/11: "o botão não manda a imagem junto". No computador mandava só o texto (não existe o "compartilhar" do
+// celular) e, no celular, quem tocava antes da imagem ficar pronta também ia só com o texto.
+test('meta: botão espera a imagem ficar pronta ("Preparando imagem") antes de liberar', () => {
+  assert.match(codigo, /zap\.classList\.add\('preparando'\)/);
+  assert.match(codigo, /zap\.classList\.remove\('preparando'\)/);
+  assert.match(html, /\.zap\.preparando \{[^}]*pointer-events: none/);
+});
+
+test('meta: no computador o botão copia a imagem e abre o WhatsApp com o texto (é só colar com Ctrl+V)', () => {
+  assert.match(codigo, /navigator\.clipboard\.write\(\[new ClipboardItem\(\{ 'image\/png': arquivoMeta \}\)\]\)/);
+  assert.match(codigo, /window\.open\(zap\.href, '_blank'/);
+  assert.match(codigo, /Ctrl\+V/);
+});
+
+test('meta: na tela larga (computador) a imagem empilha as partes, para não sair comprida demais para o lado', () => {
+  const f = codigo.match(/async function imagemDaMeta\(\)[\s\S]*?\n    }\n/)[0];
+  assert.match(f, /if \(innerWidth >= 1000\)/);
+});
