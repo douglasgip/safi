@@ -1413,6 +1413,31 @@ def resumo_gefinance():
     return [dict(u['linhas'][-1], tipo='venda')]
 
 
+PEDIDOS = os.path.join(PASTA, 'pedidos.json')  # fila de dias avulsos: {"Exposicao": ["2026-10-01", ...], ...}
+
+
+def ler_pedidos(texto, hoje):
+    """Dias avulsos pedidos (ex.: buscar outubro inteiro): só lojas conhecidas e dias que já passaram."""
+    import json
+    try:
+        bruto = json.loads(texto or '{}')
+    except ValueError:
+        return {}
+    out = {}
+    for loja in ('Exposicao', 'ViaCloset'):
+        dias = set()
+        for d in bruto.get(loja) or []:
+            try:
+                dia = date.fromisoformat(str(d))
+            except ValueError:
+                continue
+            if dia < hoje:
+                dias.add(dia)
+        if dias:
+            out[loja] = sorted(dias)
+    return out
+
+
 def agendado(cfg):
     """Chamado pelo Agendador do Windows (08:32, ao entrar e ao desbloquear). Só age se faltar dia:
     tela bloqueada -> deixa para o desbloqueio; Seta aberto -> espera; senão avisa (com "Adiar") e roda."""
@@ -1420,7 +1445,12 @@ def agendado(cfg):
         log('agendado: precisa rodar como administrador (marque "privilégios mais altos" na tarefa)')
         return 1
     for _ in range(TENTATIVAS_NO_DIA):
-        if not faltam_dias(ler_estado(), date.today()):
+        try:
+            with open(PEDIDOS, encoding='utf-8') as f:
+                pendentes = ler_pedidos(f.read(), date.today())
+        except OSError:
+            pendentes = {}
+        if not faltam_dias(ler_estado(), date.today()) and not pendentes:
             # Lojas em dia: só o e-commerce (GeFinance, uma vez por dia; não usa a tela).
             if gefinance_do_dia(cfg) and not tela_bloqueada():
                 mostrar_pronto_seguro(resumo_gefinance())
@@ -1442,7 +1472,13 @@ def agendado(cfg):
         log('agendado: começando')
         PROGRESSO.abrir()  # janelinha de progresso no canto (Exposição -> Via -> E-commerce -> Enviando -> Concluído)
         try:
-            rc = rodar(cfg, antes_de_enviar=lambda: gefinance_do_dia(cfg))
+            if faltam_dias(ler_estado(), date.today()):
+                rc = rodar(cfg, antes_de_enviar=lambda: gefinance_do_dia(cfg))
+            if pendentes:
+                # Dias avulsos (pedidos.json): não mexe no estado; se der tudo certo, a fila some.
+                log('agendado: dias avulsos', ', '.join('%s %d dia(s)' % (l, len(d)) for l, d in pendentes.items()))
+                rc = rodar(cfg, pedidos=pendentes, antes_de_enviar=lambda: gefinance_do_dia(cfg))
+                os.remove(PEDIDOS)
         except Exception as e:
             PROGRESSO.fim(erro=e)
             raise

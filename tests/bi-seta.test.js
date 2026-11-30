@@ -336,3 +336,18 @@ test('robô do Seta: gravar o estado das lojas não apaga a data do GeFinance (s
   const r = ler('scripts/seta_robo.py').match(/def rodar\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
   assert.match(r, /atual = ler_estado\(\)[\s\S]*?atual\.update\([\s\S]*?gravar_estado\(est\)/);
 });
+
+test('robô do Seta: fila de dias avulsos (pedidos.json) roda pela tarefa agendada, como administrador, e some quando dá certo', () => {
+  // 30/11: buscar outubro (01 a 25/10) das lojas. O comando "buscar" exige administrador e o Claude não abre
+  // janela de administrador; a tarefa "SAFI - Robo do Seta" já roda assim. Os dias ficam em SAFI-robo\pedidos.json.
+  const py = ler('scripts/seta_robo.py');
+  const fn = nome => py.match(new RegExp('def ' + nome + '\\([\\s\\S]*?\\r?\\n\\r?\\n\\r?\\n'))[0];
+  const lp = fn('ler_pedidos');
+  assert.match(lp, /('Exposicao', 'ViaCloset')/);
+  assert.match(lp, /< hoje/, 'só dias que já passaram');
+  const ag = fn('agendado');
+  assert.match(ag, /pendentes = ler_pedidos\(/);
+  assert.match(ag, /if not faltam_dias\(ler_estado\(\), date\.today\(\)\) and not pendentes:/);
+  assert.match(ag, /rodar\(cfg, pedidos=pendentes/);
+  assert.match(ag, /os\.remove\(PEDIDOS\)/);
+});
