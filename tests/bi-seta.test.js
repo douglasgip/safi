@@ -250,7 +250,9 @@ test('robô do Seta (26/11): no fim, se deu certo, o GerônIA mostra o resumo do
   assert.match(seguro, /janela_separada\(\['pronto'/);
   const tela = py.match(/def aviso_pronto\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
   assert.ok(py.includes("URL_BI = 'https://topfinds.com.br/bi'"), 'o SAFI fica em topfinds.com.br (painel.topfinds.com.br não existe)');
-  for (const s of ['Abrir o BI', 'webbrowser.open(URL_BI)', 'sem vendas', "'<Return>'", "'<Escape>'", 'moldura_geronia(']) assert.ok(tela.includes(s), 'falta ' + s);
+  for (const s of ['Abrir o BI', 'webbrowser.open(URL_BI)', 'linhas_do_resumo(resumo)', "'<Return>'", "'<Escape>'", 'moldura_geronia(']) assert.ok(tela.includes(s), 'falta ' + s);
+  // 30/11: as linhas (inclusive "sem vendas no dia") passaram para linhas_do_resumo, que agrupa quando são muitas
+  assert.ok(py.match(/def linhas_do_resumo\([\s\S]*?\r?\n\r?\n\r?\n/)[0].includes('sem vendas'), 'falta sem vendas');
   assert.match(py, /args\[0\] == 'pronto'/);
 });
 
