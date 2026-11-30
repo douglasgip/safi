@@ -319,3 +319,20 @@ test('robô do Seta: clicar no aviso responde na hora (sai do processo sem desmo
   assert.match(aviso, /def comecar\(_=None\):\s*\n\s*os\._exit\(0\)/);
   for (const f of [aviso, pronto]) assert.doesNotMatch(f, /root\.destroy\(\)/);
 });
+
+test('robô do Seta: se o Seta não abre direito (erro do FoxPro na 1ª abertura do dia), fecha, espera 90 s e tenta de novo', () => {
+  // 27/11 e 30/11: a 1ª abertura da Exposição de manhã deu "Cannot locate the Microsoft Visual FoxPro support
+  // library" (a janela some e o robô perde o "handle"); na rodada seguinte, quase 1 h depois, abriu normal.
+  const py = ler('scripts/seta_robo.py');
+  const r = py.match(/def rodar\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
+  assert.match(r, /for tentativa in \(1, 2\):/);
+  assert.match(r, /if tentativa == 1 and seta_nao_abriu\(e\):[\s\S]*?fechar_setas_abertos\(\)[\s\S]*?time\.sleep\(90\)[\s\S]*?continue/);
+  assert.match(py.match(/def seta_nao_abriu\([\s\S]*?\r?\n\r?\n\r?\n/)[0], /window handle/);
+});
+
+test('robô do Seta: gravar o estado das lojas não apaga a data do GeFinance (senão ele roda de novo a cada gatilho)', () => {
+  // 30/11: o GeFinance rodou 2x no dia; o rodar() tinha lido o estado ANTES do GeFinance gravar a data dele e,
+  // ao gravar as lojas no fim, escrevia por cima com a cópia velha.
+  const r = ler('scripts/seta_robo.py').match(/def rodar\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
+  assert.match(r, /atual = ler_estado\(\)[\s\S]*?atual\.update\([\s\S]*?gravar_estado\(est\)/);
+});

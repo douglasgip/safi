@@ -659,35 +659,48 @@ def rodar(cfg, ensaio=False, pedidos=None, antes_de_enviar=None):
                 PROGRESSO.feito(i, 'nada a buscar')
                 continue
             log(loja, ': dias', ', '.join(d.strftime('%d/%m') for d in dias))
-            soma = [0.0, 0]  # faturamento e vendas dos dias buscados (para a janelinha de progresso)
-            try:
-                PROGRESSO.etapa(i, 'abrindo o Seta', 0.05)
-                minimizei = minimizar_tudo() or minimizei
-                top = abrir_seta(cfg, loja)
+            # 27/11 e 30/11: a 1ª abertura do Seta da manhã às vezes dá o erro do FoxPro ("Cannot locate the
+            # Microsoft Visual FoxPro support library") e a janela some; a 2ª abertura funciona. Tenta 2 vezes.
+            ja = len(planilhas)
+            for tentativa in (1, 2):
+                del planilhas[ja:]  # na 2ª tentativa, descarta o que a 1ª exportou pela metade
+                soma = [0.0, 0]  # faturamento e vendas dos dias buscados (para a janelinha de progresso)
                 try:
-                    top = entrar(cfg)
-                    PROGRESSO.etapa(i, 'abrindo os relatórios', 0.25)
-                    form = abrir_relatorios(top)
-                    for k, d in enumerate(dias):
-                        PROGRESSO.etapa(i, 'exportando ' + d.strftime('%d/%m'), 0.3 + 0.65 * k / len(dias))
-                        if exportar_dia(top, form, loja, d) is False:
-                            planilhas.append(dia_sem_vendas(loja, d.isoformat()))
-                            continue
-                        p = ler_dia(loja, d.isoformat())
-                        mostrar(p)
-                        planilhas.append(p)
-                        cc = conferencia_local(p['resumo'], p['listagem'])
-                        soma[0] += cc['faturamento']
-                        soma[1] += int(cc['vendas'] or 0)
-                finally:
-                    sair(top)
-                PROGRESSO.feito(i, '%s · %d vendas' % (brl(soma[0]).split(',')[0], soma[1]) if soma[1] else 'sem vendas')
-            except Exception as e:
-                log('ERRO na loja', loja, '->', e, '(os dias que já deram certo seguem para o SAFI)')
-                PROGRESSO.falhou(i, 'deu erro (ver robo.log)')
-                falha = falha or e
-                falhas[loja] = e
-                fechar_setas_abertos()
+                    PROGRESSO.etapa(i, 'abrindo o Seta', 0.05)
+                    minimizei = minimizar_tudo() or minimizei
+                    top = abrir_seta(cfg, loja)
+                    try:
+                        top = entrar(cfg)
+                        PROGRESSO.etapa(i, 'abrindo os relatórios', 0.25)
+                        form = abrir_relatorios(top)
+                        for k, d in enumerate(dias):
+                            PROGRESSO.etapa(i, 'exportando ' + d.strftime('%d/%m'), 0.3 + 0.65 * k / len(dias))
+                            if exportar_dia(top, form, loja, d) is False:
+                                planilhas.append(dia_sem_vendas(loja, d.isoformat()))
+                                continue
+                            p = ler_dia(loja, d.isoformat())
+                            mostrar(p)
+                            planilhas.append(p)
+                            cc = conferencia_local(p['resumo'], p['listagem'])
+                            soma[0] += cc['faturamento']
+                            soma[1] += int(cc['vendas'] or 0)
+                    finally:
+                        sair(top)
+                    PROGRESSO.feito(i, '%s · %d vendas' % (brl(soma[0]).split(',')[0], soma[1]) if soma[1] else 'sem vendas')
+                    break
+                except Exception as e:
+                    if tentativa == 1 and seta_nao_abriu(e):
+                        log('O Seta da loja', loja, 'não abriu direito (', e, '); fecho, espero 90 s e tento de novo')
+                        fechar_setas_abertos()
+                        PROGRESSO.etapa(i, 'o Seta não abriu; tentando de novo', 0.05)
+                        time.sleep(90)
+                        continue
+                    log('ERRO na loja', loja, '->', e, '(os dias que já deram certo seguem para o SAFI)')
+                    PROGRESSO.falhou(i, 'deu erro (ver robo.log)')
+                    falha = falha or e
+                    falhas[loja] = e
+                    fechar_setas_abertos()
+                    break
     finally:
         if minimizei:
             restaurar_tudo()
@@ -732,6 +745,10 @@ def rodar(cfg, ensaio=False, pedidos=None, antes_de_enviar=None):
                 if loja + ' ' + p['data'] in recusados:
                     break
                 est[loja] = p['data']
+        # Relê o arquivo e só atualiza as lojas: o GeFinance (antes_de_enviar) grava a data dele no meio do caminho.
+        atual = ler_estado()
+        atual.update({l: est[l] for l in ('Exposicao', 'ViaCloset') if est.get(l)})
+        est = atual
         gravar_estado(est)
     informar()
     if falha:
@@ -1480,6 +1497,12 @@ def enviar(cfg, planilhas=None, ensaio=False, linhas=None):
             return json.loads(r.read().decode('utf-8'))
     except urllib.error.HTTPError as e:
         return json.loads(e.read().decode('utf-8') or '{}') | {'ok': False, 'status': e.code}
+
+
+def seta_nao_abriu(e):
+    """Erro de abertura do Seta (o FoxPro some com a janela na 1ª abertura do dia): vale tentar de novo."""
+    t = str(e)
+    return 'window handle' in t or 'não abriu' in t
 
 
 def motivo_amigavel(e):
