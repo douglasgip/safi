@@ -99,3 +99,13 @@ test('GeFinance: o aviso de "pronto" mostra o e-commerce junto com as lojas', ()
   const t = fn(ler('scripts/seta_robo.py'), 'aviso_pronto');
   assert.match(t, /'GIP': 'E-commerce'/);
 });
+
+test('aviso de "pronto": com muitos dias (ex.: outubro inteiro) agrupa por loja, para a janela caber na tela', () => {
+  // 30/11: a busca de outubro (50 dias) desenhou 1 linha por dia; a janela ficou mais alta que a tela e os botões sumiram.
+  const py = ler('scripts/seta_robo.py');
+  const lr = fn(py, 'linhas_do_resumo');
+  assert.match(lr, /limite=6/);
+  assert.match(lr, /if len\(vendas\) \+ len\(sem\) <= limite:/);
+  assert.match(lr, /sem venda/);
+  assert.match(fn(py, 'aviso_pronto'), /linhas_do_resumo\(resumo\)/);
+});

@@ -966,14 +966,46 @@ def brl(v):
 AVISO_PRONTO_SEGUNDOS = 120  # o aviso de "pronto" fecha sozinho depois disso
 
 
+def linhas_do_resumo(resumo, limite=6):
+    """Linhas da tabela do aviso de "pronto": uma por loja e dia; com mais de `limite` (ex.: um mês inteiro buscado
+    de uma vez, 30/11) agrupa por loja (período, totais) e junta os dias sem venda numa linha só — senão a janela
+    passa da altura da tela e os botões somem."""
+    vendas = [l for l in resumo if l.get('tipo') == 'venda']
+    sem = [l for l in resumo if l.get('tipo') == 'sem']
+    dm = lambda d: d[8:10] + '/' + d[5:7]
+    if len(vendas) + len(sem) <= limite:
+        out = [{'op': l['operacao'], 'dia': dm(l['data']), 'fat': float(l.get('faturamento') or 0),
+                'vendas': int(float(l.get('qtd_vendas') or 0)), 'ticket': l.get('ticket_medio'), 'margem': l.get('margem')}
+               for l in sorted(vendas, key=lambda l: (l['data'], l['operacao']))]
+        return out + [{'op': x['operacao'], 'sem': dm(x['data']) + '   ·   sem vendas no dia'} for x in sem]
+    out = []
+    for op in sorted({l['operacao'] for l in vendas}, key=lambda o: ('Exposicao', 'ViaCloset', 'GIP').index(o) if o in ('Exposicao', 'ViaCloset', 'GIP') else 9):
+        ls = sorted((l for l in vendas if l['operacao'] == op), key=lambda l: l['data'])
+        a, b = ls[0]['data'], ls[-1]['data']
+        periodo = dm(a) if a == b else (a[8:10] if a[5:7] == b[5:7] else dm(a)) + ' a ' + dm(b)
+        fat = sum(float(l.get('faturamento') or 0) for l in ls)
+        vds = sum(int(float(l.get('qtd_vendas') or 0)) for l in ls)
+        mg = [l.get('margem') for l in ls]
+        out.append({'op': op, 'dia': '%s (%d)' % (periodo, len(ls)), 'fat': fat, 'vendas': vds,
+                    'ticket': fat / vds if vds else None, 'margem': sum(float(m) for m in mg) if all(m is not None for m in mg) else None})
+    por_op = {}
+    for x in sem:
+        por_op[x['operacao']] = por_op.get(x['operacao'], 0) + 1
+    if por_op:
+        out.append({'op': 'sem venda', 'sem': ' · '.join('%s %d dia%s' % ({'Exposicao': 'Exposição', 'ViaCloset': 'Via Closet'}.get(o, o), k, '' if k == 1 else 's')
+                                                      for o, k in por_op.items())})
+    return out
+
+
 def aviso_pronto(resumo, segundos=AVISO_PRONTO_SEGUNDOS):
     """Fim da rotina: o GerônIA confirma que as vendas foram para o SAFI e mostra o resumo de cada loja/dia
     (faturamento, vendas, ticket, margem). [Abrir o BI] abre o BI das Lojas; [OK] (Enter/Esc) fecha."""
     import webbrowser
     lojas = {'Exposicao': 'Exposição', 'ViaCloset': 'Via Closet', 'GIP': 'E-commerce'}
-    linhas = [l for l in resumo if l.get('tipo') == 'venda']
-    sem = [l for l in resumo if l.get('tipo') == 'sem']
-    n = len(linhas) + len(sem)
+    tabela = linhas_do_resumo(resumo)
+    linhas = [t for t in tabela if 'sem' not in t]
+    sem = [t for t in tabela if 'sem' in t]
+    n = len(tabela)
     W, H = 700, 450 + 46 * max(1, n)
     g = moldura_geronia(W, H, 'Robô do Seta · tarefa concluída', som=0x40)
     cv, c, L, M = g.cv, g.c, g.LETRA, g.M
@@ -989,25 +1021,24 @@ def aviso_pronto(resumo, segundos=AVISO_PRONTO_SEGUNDOS):
         cv.create_text(x, y, text=t, anchor=anc, font=(L, 8, 'bold'), fill=c.APAGADO)
     y += 16
     total = 0.0
-    for l in sorted(linhas, key=lambda l: (l['data'], l['operacao'])):
+    for l in linhas:
         g.arredondado(M + 20, y, W - M - 20, y + 38, 12, fill=g.mistura(c.CARTAO, c.INDIGO, 0.08), outline=g.mistura(c.CARTAO, c.INDIGO, 0.3))
         meio = y + 19
-        fat = float(l.get('faturamento') or 0)
+        fat = l['fat']
         total += fat
         mg = l.get('margem')
-        cv.create_text(cols[0], meio, anchor='w', text=lojas.get(l['operacao'], l['operacao']), font=(L, 11, 'bold'), fill=c.BRANCO)
-        cv.create_text(cols[1], meio, anchor='w', text=l['data'][8:10] + '/' + l['data'][5:7], font=(L, 11), fill=c.TEXTO)
+        cv.create_text(cols[0], meio, anchor='w', text=lojas.get(l['op'], l['op']), font=(L, 11, 'bold'), fill=c.BRANCO)
+        cv.create_text(cols[1], meio, anchor='w', text=l['dia'], font=(L, 11), fill=c.TEXTO)
         cv.create_text(cols[2], meio, anchor='e', text=brl(fat), font=(L, 11, 'bold'), fill=c.AMBAR2)
-        cv.create_text(cols[3], meio, anchor='e', text=str(int(float(l.get('qtd_vendas') or 0))), font=(L, 11), fill=c.TEXTO)
-        cv.create_text(cols[4], meio, anchor='e', text=brl(l.get('ticket_medio')), font=(L, 11), fill=c.TEXTO)
+        cv.create_text(cols[3], meio, anchor='e', text=str(l['vendas']), font=(L, 11), fill=c.TEXTO)
+        cv.create_text(cols[4], meio, anchor='e', text=brl(l.get('ticket')), font=(L, 11), fill=c.TEXTO)
         cv.create_text(cols[5], meio, anchor='e', text=('%.1f%%' % (100 * float(mg) / fat)).replace('.', ',') if mg is not None and fat else '—',
                        font=(L, 11), fill=c.VERDE)
         y += 46
     for s in sem:
         g.arredondado(M + 20, y, W - M - 20, y + 38, 12, fill=c.CARTAO, outline=c.BORDA)
-        cv.create_text(cols[0], y + 19, anchor='w', text=lojas.get(s['operacao'], s['operacao']), font=(L, 11, 'bold'), fill=c.CINZA)
-        cv.create_text(cols[1], y + 19, anchor='w', text=s['data'][8:10] + '/' + s['data'][5:7] + '   ·   sem vendas no dia',
-                       font=(L, 11), fill=c.APAGADO)
+        cv.create_text(cols[0], y + 19, anchor='w', text=lojas.get(s['op'], s['op']), font=(L, 11, 'bold'), fill=c.CINZA)
+        cv.create_text(cols[1], y + 19, anchor='w', text=s['sem'], font=(L, 11), fill=c.APAGADO)
         y += 46
     if not n:
         cv.create_text(cx, y + 19, text='Nada novo para mandar hoje.', font=(L, 11), fill=c.CINZA)
