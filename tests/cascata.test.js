@@ -11,7 +11,6 @@ const projetar = extrairFuncao(codigo, 'projetar', {});
 const somarColunas = extrairFuncao(codigo, 'somarColunas', {});
 const totais = extrairFuncao(codigo, 'totais', {});
 const colunaDoCongelado = extrairFuncao(codigo, 'colunaDoCongelado', {});
-const linhasParaCongelar = extrairFuncao(codigo, 'linhasParaCongelar', {});
 
 const REC = '(+) Receita Operacional Bruta', DED = '(-) Deduções da Receita Bruta', CV = '(-) Custos Variáveis', GO = '(-) Gastos Operacionais';
 const L = (mes, classe, campo, valor, op) => ({ operacao: op || 'Exposicao', ano: 2026, mes, classe, classe_ordem: { [REC]: 1, [DED]: 2, [CV]: 4, [GO]: 6 }[classe], campo, campo_ordem: 1, valor });
@@ -59,11 +58,21 @@ test('consolidado: soma as operações já projetadas, cada uma com os próprios
   assert.strictEqual(c.itens[k(CV, 'CMV')].valor, 800);
 });
 
-test('congelar e reabrir a projeção devolve os mesmos números', () => {
+test('a projeção congelada guardada no banco é lida com os mesmos números', () => {
   const p = projetar(baseDe(rows, 'Exposicao', 202601, 202602), 850000);
-  const volta = colunaDoCongelado({ faturamento: 850000, linhas: JSON.parse(JSON.stringify(linhasParaCongelar(p))) });
+  // formato gravado em dre_projecao.linhas (jsonb): uma linha por campo, com classe, ordens, regra e valor
+  const linhas = Object.values(p.itens).map(it => ({ classe: it.classe, cOrd: it.cOrd, campo: it.campo, kOrd: it.kOrd, regra: it.regra, valor: Math.round(it.valor * 100) / 100 }));
+  const volta = colunaDoCongelado({ faturamento: 850000, linhas });
   assert.strictEqual(volta.fat, 850000);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(totais(volta))), JSON.parse(JSON.stringify(totais(p))));
+});
+
+test('card "Faturamento projetado" retirado (30/11): sem digitar/congelar na tela; a projeção congelada continua nas tabelas', () => {
+  const html = ler('cascata.html');
+  assert.doesNotMatch(html, /Faturamento projetado<\/span>|id="tb-in"|Salvar e congelar projeção|function renderEntrada|function salvar\(/);
+  assert.match(codigo, /if \(p\.linhas\) return colunaDoCongelado\(p\)/);
+  assert.match(codigo, /from\('dre_projecao'\)/);
+  assert.doesNotMatch(ler('ajuda-conteudo.js'), /Informe o faturamento projetado|Salvar e congelar projeção/);
 });
 
 test('ligação: subtela do DRE acima de Lançamentos, com rota, card na Home e ajuda', () => {

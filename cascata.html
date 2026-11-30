@@ -68,9 +68,6 @@
     .regra { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .3px; vertical-align: 1px; }
     .regra.pct { background: rgba(56,189,248,0.12); color: #7dd3fc; }
     .regra.media { background: rgba(251,191,36,0.12); color: #fcd34d; }
-    .t-in { min-width: 520px; }
-    .t-in input { width: 150px; padding: 8px 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #f1f5f9; font-family: Inter, sans-serif; font-size: 13px; text-align: right; color-scheme: dark; }
-    .t-in input:disabled { opacity: .7; }
     .acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
     .btn { padding: 10px 16px; background: linear-gradient(135deg, #7dd3fc 0%, #38bdf8 55%, #0284c7 100%); border: none; border-radius: 10px; color: #082f49; font-family: Inter, sans-serif; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #075985; }
     .btn-g { padding: 10px 14px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: #94a3b8; font-family: Inter, sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer; }
@@ -152,13 +149,6 @@
       <div class="scroll"><div class="sim" id="sim-grid"></div></div>
       <div class="scroll sim-graf"><div class="gt" id="sim-gt"></div><div id="sim-svg"></div></div>
       <div class="acoes" id="sim-acoes"></div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head"><span>Faturamento projetado</span><span class="status" id="st-cong"></span></div>
-      <div class="panel-sub">Ao salvar, a projeção fica <b>congelada</b> com o DRE do período-base daquele momento — é ela que será comparada com o realizado.</div>
-      <div class="scroll"><table class="t t-in" id="tb-in"></table></div>
-      <div class="acoes" id="acoes-in"></div>
     </div>
 
     <div class="panel">
@@ -256,9 +246,6 @@
       const itens = {};
       (row.linhas || []).forEach(l => { itens[l.classe + '|' + l.campo] = { classe: l.classe, cOrd: l.cOrd, campo: l.campo, kOrd: l.kOrd, regra: l.regra, valor: +l.valor || 0 }; });
       return { fat: +row.faturamento || 0, itens };
-    }
-    function linhasParaCongelar(col) {
-      return Object.values(col.itens).map(it => ({ classe: it.classe, cOrd: it.cOrd, campo: it.campo, kOrd: it.kOrd, regra: it.regra, valor: Math.round(it.valor * 100) / 100 }));
     }
 
     // ── DRE Projetado – Lucratividade (modelo do Aldemar) ─────────────────────
@@ -364,48 +351,6 @@
     }
 
     // ── Telas ────────────────────────────────────────────────────────────────
-    function renderEntrada(ano) {
-      const mp = mesesProj(ano);
-      const cong = PROJ.filter(p => p.ano === ano && p.linhas);
-      g('st-cong').innerHTML = !PROJ.some(p => p.ano === ano) ? '' : cong.length === PROJ.filter(p => p.ano === ano).length
-        ? 'Congelada em <b>' + new Date(cong[0].congelado_em).toLocaleDateString('pt-BR') + '</b> · base ' + rotPer(cong[0].base_de, cong[0].base_ate)
-        : 'Ainda não congelada — os números abaixo são recalculados com o DRE atual';
-      if (!mp.length) { g('tb-in').innerHTML = '<tr><td class="l"><div class="vazio">Nenhum faturamento projetado para ' + ano + '.</div></td></tr>'; }
-      else {
-        g('tb-in').innerHTML = '<thead><tr><th class="l">Operação</th>' + mp.map(m => '<th>' + rotMes(ano, m) + '</th>').join('') + '</tr></thead><tbody>' +
-          opsVis.map(op => '<tr><td class="l">' + OP_NOME[op] + '</td>' + mp.map(m => { const p = projDe(op, ano, m); return '<td><input data-op="' + op + '" data-mes="' + m + '" value="' + (p ? numberToMoneyMasked(+p.faturamento) : '') + '"' + (podeEditar ? '' : ' disabled') + ' aria-label="Faturamento projetado ' + OP_NOME[op] + ' ' + rotMes(ano, m) + '"></td>'; }).join('') + '</tr>').join('') + '</tbody>';
-        g('tb-in').querySelectorAll('input').forEach(el => attachMoneyMask(el));
-      }
-      const b = basePadrao(opsVis, ano);
-      g('acoes-in').innerHTML = podeEditar ? '<button class="btn" id="btn-salvar">Salvar e congelar projeção</button>' +
-        '<select class="sel" id="sel-novo-mes"><option value="">+ mês projetado…</option>' + Array.from({ length: 12 }, (_, i) => i + 1).filter(m => !mp.includes(m)).map(m => '<option value="' + m + '">' + rotMes(ano, m) + '</option>').join('') + '</select>' +
-        '<span class="status">Base dos % e médias: ' + (b ? rotPer(b.de, b.ate) : '—') + '</span>' : '<span class="status">Só quem tem acesso a Lançamentos altera o faturamento projetado.</span>';
-      if (podeEditar) {
-        g('btn-salvar').addEventListener('click', () => salvar(ano));
-        g('sel-novo-mes').addEventListener('change', e => {
-          const m = +e.target.value; if (!m) return;
-          opsVis.forEach(op => PROJ.push({ operacao: op, ano, mes: m, faturamento: 0, linhas: null, _novo: true }));
-          render();
-        });
-      }
-    }
-    async function salvar(ano) {
-      const linhas = [];
-      const b = basePadrao(opsVis, ano);
-      if (!b) return toast('Sem DRE no período-base para calcular a projeção.', 'red');
-      for (const el of g('tb-in').querySelectorAll('input')) {
-        const op = el.dataset.op, m = +el.dataset.mes, fat = moneyToNumber(el.value);
-        if (fat == null) continue;
-        if (temReal([op], ano, m)) { const p = projDe(op, ano, m); if (p && p.linhas && +p.faturamento === fat) continue; }   // mês já realizado: não refaz a projeção congelada
-        const col = projetar(baseDe(ROWS, op, b.de, b.ate), fat);
-        linhas.push({ operacao: op, ano, mes: m, faturamento: fat, base_de: b.de, base_ate: b.ate, linhas: linhasParaCongelar(col), congelado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() });
-      }
-      if (!linhas.length) return toast('Nada para salvar.', 'green');
-      const { error } = await sb.from('dre_projecao').upsert(linhas, { onConflict: 'operacao,ano,mes' });
-      if (error) return toast('Erro ao salvar: ' + error.message, 'red');
-      await carregar(ano); toast('Projeção salva e congelada.', 'green'); render();
-    }
-
     // ── DRE Projetado – Lucratividade (painel) ───────────────────────────────
     const pctIn = v => v == null || !isFinite(v) ? '' : (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
     function lerPct(s) {
@@ -521,7 +466,6 @@
     function render() {
       const ano = +g('sel-ano').value, ops = opsSel();
       renderSim(ano);
-      renderEntrada(ano);
       const b = basePadrao(ops, ano);
       // Tabela 1 — realizado do período-base (valores e índices)
       if (!b) { g('tb1').innerHTML = '<tr><td class="l"><div class="vazio">Sem DRE lançado em ' + ano + '.</div></td></tr>'; g('t1-per').textContent = ''; }
