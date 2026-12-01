@@ -48,6 +48,11 @@ def gefinance_hoje(cfg, hoje):
     r = base.enviar(cfg, linhas=linhas)
     if r.get('erro'):
         raise RuntimeError('SAFI: ' + str(r['erro']))
+    # A janela de "pronto" do GerônIA (depois das lojas) mostra o e-commerce deste arquivo: grava o dia de HOJE
+    # (01/12: sem isso ela mostrava o último dia da rotina da manhã, "30/11").
+    if linhas:
+        with open(gefinance_robo.ULTIMO, 'w', encoding='utf-8') as f:
+            json.dump({'quando': hoje.isoformat(), 'hora': time.strftime('%H:%M'), 'linhas': linhas}, f, ensure_ascii=False)
     return sum(int(l.get('pecas') or 0) for l in linhas)
 
 

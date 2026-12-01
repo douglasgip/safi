@@ -38,3 +38,11 @@ test('17:25: o e-commerce de hoje busca só o dia de hoje no GeFinance (rápido)
 test('mensagem do WhatsApp: janela das 17:25 às 19:30 (sai logo depois da atualização)', () => {
   assert.match(fn(ler('scripts/whatsapp_robo.py'), 'deve_enviar'), /'17:25' <= hora <= '19:30'/);
 });
+
+test('17:25: o resumo do Gerôn mostra o e-commerce de HOJE (não o da rotina da manhã)', () => {
+  // 01/12: a janela de "pronto" mostrou "E-commerce 30/11" — ela lê ultimo_gefinance.json, que só a rotina da
+  // manhã gravava. Agora a atualização das 17:25 grava o dia de hoje nele antes de chamar as lojas.
+  const g = fn(ler('scripts/parcial_do_dia.py'), 'gefinance_hoje');
+  assert.match(g, /open\(gefinance_robo\.ULTIMO, 'w'/);
+  assert.match(g, /'quando': hoje\.isoformat\(\)/);
+});
