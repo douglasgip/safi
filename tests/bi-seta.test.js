@@ -353,3 +353,11 @@ test('robô do Seta: fila de dias avulsos (pedidos.json) roda pela tarefa agenda
   assert.match(ag, /rodar\(cfg, pedidos=pendentes/);
   assert.match(ag, /os\.remove\(PEDIDOS\)/);
 });
+
+test('robô do Seta: a fila de dias avulsos aceita HOJE só quando pedido (parcial do dia; o dia fechado substitui no dia seguinte)', () => {
+  // 01/12: 1º dia da meta de peças — o Douglas quis as vendas de hoje (parciais) já na página /meta.
+  const py = ler('scripts/seta_robo.py');
+  const lp = py.match(/def ler_pedidos\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
+  assert.match(lp, /incluir_hoje = bool\(bruto\.get\('incluir_hoje'\)\)/);
+  assert.match(lp, /if dia < hoje or \(incluir_hoje and dia == hoje\):/);
+});

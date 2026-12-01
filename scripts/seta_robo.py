@@ -1448,13 +1448,16 @@ PEDIDOS = os.path.join(PASTA, 'pedidos.json')  # fila de dias avulsos: {"Exposic
 
 
 def ler_pedidos(texto, hoje):
-    """Dias avulsos pedidos (ex.: buscar outubro inteiro): só lojas conhecidas e dias que já passaram."""
+    """Dias avulsos pedidos (ex.: buscar outubro inteiro): só lojas conhecidas e dias que já passaram (hoje só com "incluir_hoje")."""
     import json
     try:
         bruto = json.loads(texto or '{}')
     except ValueError:
         return {}
     out = {}
+    # "incluir_hoje": true libera o dia de hoje (parcial, com a loja aberta); amanhã a rotina busca o dia
+    # fechado e substitui (01/12: 1º dia da meta de peças).
+    incluir_hoje = bool(bruto.get('incluir_hoje'))
     for loja in ('Exposicao', 'ViaCloset'):
         dias = set()
         for d in bruto.get(loja) or []:
@@ -1462,7 +1465,7 @@ def ler_pedidos(texto, hoje):
                 dia = date.fromisoformat(str(d))
             except ValueError:
                 continue
-            if dia < hoje:
+            if dia < hoje or (incluir_hoje and dia == hoje):
                 dias.add(dia)
         if dias:
             out[loja] = sorted(dias)
