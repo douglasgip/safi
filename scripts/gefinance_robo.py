@@ -151,11 +151,12 @@ def buscar_pecas(page, dias):
     return pecas
 
 
-def buscar(cfg, visivel=False, hoje=None):
+def buscar(cfg, visivel=False, hoje=None, periodo=None):
     """Abre o painel de Margem, filtra do início do mês (ver periodo_de_busca) até ontem e devolve o JSON que o
-    site recebeu. Confere que o GeFinance filtrou exatamente esse período antes de usar."""
+    site recebeu. Confere que o GeFinance filtrou exatamente esse período antes de usar.
+    periodo=(inicio, fim) busca só esses dias (17:25: só o dia de hoje, parcial)."""
     from playwright.sync_api import sync_playwright
-    inicio, fim = periodo_de_busca(hoje or date.today())
+    inicio, fim = periodo or periodo_de_busca(hoje or date.today())
     os.makedirs(PERFIL, exist_ok=True)
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(

@@ -18,10 +18,10 @@ test('whatsapp: robô existe e manda no grupo certo, com a mensagem do botão da
   assert.match(c, /#zap/, 'a mensagem vem do link do botão (mesmo texto, sem duplicar a regra)');
 });
 
-test('whatsapp: só envia uma vez por dia, das 17:30 às 19:00, do 1º dia da meta até o dia seguinte ao fim', () => {
+test('whatsapp: só envia uma vez por dia, das 17:25 às 19:30 (01/12: depois da atualização das 17:25), do 1º dia da meta até o dia seguinte ao fim', () => {
   const d = fn(py(), 'deve_enviar');
   assert.match(d, /ultimo == hoje/);
-  assert.match(d, /'17:30' <= hora <= '19:00'/);
+  assert.match(d, /'17:25' <= hora <= '19:30'/);
   assert.match(d, /hoje < inicio/);
   assert.match(d, /hoje > fim \+ timedelta\(days=1\)/);
 });

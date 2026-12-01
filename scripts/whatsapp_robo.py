@@ -1,6 +1,6 @@
 """Robô do WhatsApp -> mensagem diária da meta de peças no grupo "Informativo Colaboradores".
 
-Todo dia às 17:30 (Agendador do Windows) abre o WhatsApp Web num Edge escondido (perfil próprio em
+Todo dia, logo depois da atualização das 17:25 (scripts/parcial_do_dia.py), abre o WhatsApp Web num Edge escondido (perfil próprio em
 %USERPROFILE%\\SAFI-robo\\whatsapp-perfil, conectado uma vez pelo QR), entra no grupo e manda a mesma mensagem do
 botão "Compartilhar no WhatsApp" da página https://topfinds.com.br/meta (o texto é lido do próprio botão, então
 a regra da mensagem fica só na página, que tem teste).
@@ -46,8 +46,9 @@ def deve_enviar(hoje, inicio, fim, ultimo, hora, forcar=False):
         return False, 'a meta ainda não começou (começa em %s)' % inicio.strftime('%d/%m')
     if hoje > fim + timedelta(days=1):
         return False, 'a meta já acabou (%s)' % fim.strftime('%d/%m')
-    if not forcar and not ('17:30' <= hora <= '19:00'):
-        return False, 'fora do horário (%s): o PC estava desligado às 17:30, pulo o dia' % hora
+    # 01/12: sai logo depois da atualização das 17:25 (parcial_do_dia.py), que chama este robô ao terminar.
+    if not forcar and not ('17:25' <= hora <= '19:30'):
+        return False, 'fora do horário (%s): o PC estava desligado às 17:25, pulo o dia' % hora
     return True, ''
 
 
