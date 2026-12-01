@@ -33,16 +33,22 @@ def linhas_do_gefinance(resposta, hoje):
     kpi = ((resposta or {}).get('kpis') or {}).get('revenueVersusMargin') or {}
     if kpi.get('status') not in (None, 'ok'):
         raise RuntimeError('o GeFinance respondeu "%s" para o dia a dia' % kpi.get('status'))
-    dias = {}
+    # Filtro de um dia só: o painel vem hora a hora (24 itens com a mesma data) — soma as horas de cada dia
+    # (01/12: antes ficava só uma hora, R$ 484 e 9 vendas em vez de R$ 67 mil e 891).
+    soma = {}
     for d in kpi.get('base') or []:
         dia = str(d.get('date') or '')[:10]
         if len(dia) != 10 or dia >= hoje.isoformat():
             continue
-        fat = round(float(d.get('revenue') or 0), 2)
-        vendas = int(d.get('salesQuantity') or 0)
-        dias[dia] = {'operacao': 'GIP', 'data': dia, 'faturamento': fat,
-                     'margem': round(float(d.get('contributionMargin') or 0), 2), 'qtd_vendas': vendas,
-                     'ticket_medio': round(fat / vendas, 2) if vendas else None}
+        acc = soma.setdefault(dia, {'fat': 0.0, 'margem': 0.0, 'vendas': 0})
+        acc['fat'] += float(d.get('revenue') or 0)
+        acc['margem'] += float(d.get('contributionMargin') or 0)
+        acc['vendas'] += int(d.get('salesQuantity') or 0)
+    dias = {}
+    for dia, acc in soma.items():
+        fat, vendas = round(acc['fat'], 2), acc['vendas']
+        dias[dia] = {'operacao': 'GIP', 'data': dia, 'faturamento': fat, 'margem': round(acc['margem'], 2),
+                     'qtd_vendas': vendas, 'ticket_medio': round(fat / vendas, 2) if vendas else None}
     return [dias[k] for k in sorted(dias)]
 
 

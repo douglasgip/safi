@@ -109,3 +109,12 @@ test('aviso de "pronto": com muitos dias (ex.: outubro inteiro) agrupa por loja,
   assert.match(lr, /sem venda/);
   assert.match(fn(py, 'aviso_pronto'), /linhas_do_resumo\(resumo\)/);
 });
+
+test('GeFinance: com o filtro de um dia só, o painel vem hora a hora — o robô SOMA as horas do dia', () => {
+  // 01/12: na atualização das 17:25 o e-commerce de hoje entrou com R$ 484 e 9 vendas (só a 1ª hora);
+  // o certo, somando as 24 horas, era R$ 67.280 e 891 vendas.
+  const f = fn(ler('scripts/gefinance_robo.py'), 'linhas_do_gefinance');
+  assert.match(f, /acc = soma\.setdefault\(dia, \{'fat': 0\.0, 'margem': 0\.0, 'vendas': 0\}\)/);
+  assert.match(f, /acc\['fat'\] \+= /);
+  assert.match(f, /acc\['vendas'\] \+= /);
+});
