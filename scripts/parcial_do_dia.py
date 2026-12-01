@@ -6,7 +6,7 @@ mostra o aviso do GerônIA e usa o mouse uns 3 minutos; (3) espera a fila sumir 
 (4) manda a mensagem da meta no grupo (whatsapp_robo). Os números de hoje são parciais: a rotina das 08:32 do
 dia seguinte busca o dia fechado e substitui. Só roda nos dias da meta (fora deles não usa o mouse à toa).
 
-Agendador: tarefa "SAFI - Meta parcial 17:25" (usuário comum). Uso manual: python parcial_do_dia.py
+Agendador: tarefa "SAFI - Meta parcial 17h25" (usuário comum). Uso manual: python parcial_do_dia.py
 """
 import json
 import os
