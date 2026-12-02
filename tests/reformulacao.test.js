@@ -61,7 +61,9 @@ test('GerônIA só lista funcionários ativos', () => {
 });
 
 test('textos de ajuda e telas não citam mais as telas retiradas', () => {
-  const NOMES = /Fechamento do Mês|Despesas Fixas|Fluxo de Caixa|Conciliação|Produtos &(amp;)? Estoque|Plano Orçamentário|\bPedidos\b|\bpedidos\b/;
+  // 02/12: "Fluxo de Caixa" saiu da lista — o nome voltou a ser usado, agora pela tela do OTB (/fluxo-otb).
+  // A tela antiga continua fora (arquivo, rota /fluxo-caixa, chave e permissão conferidos acima).
+  const NOMES = /Fechamento do Mês|Despesas Fixas|Conciliação|Produtos &(amp;)? Estoque|Plano Orçamentário|\bPedidos\b|\bpedidos\b/;
   const achados = [];
   for (const f of ['ajuda-conteudo.js', ...TELAS]) {
     // comentários de código podem citar a história; o que conta é o texto que a pessoa vê

@@ -44,7 +44,7 @@
     bi: { label: 'BI das Lojas', href: '/bi', can: function (p) { return p.is_admin || p.can_dre !== false; } },
     orcamento: { label: 'Budget', href: '/orcamento', can: function (p) { return p.is_admin || p.can_orcamento === true; } },
     tesouraria: { label: 'Tesouraria', href: '/tesouraria', can: function (p) { return p.is_admin || p.can_tesouraria === true; } },
-    otb: { label: 'Fluxo Financeiro (OTB)', href: '/fluxo-otb', can: function (p) { return p.is_admin || p.can_otb === true || p.can_otb_editar === true; } },
+    otb: { label: 'Fluxo de Caixa', href: '/fluxo-otb', can: function (p) { return p.is_admin || p.can_otb === true || p.can_otb_editar === true; } },
     dre: { label: 'DRE', href: '/dre', can: function (p) { return p.is_admin || p.can_dre !== false; } },
     cascata: { label: 'Cascata de Lucratividade', href: '/cascata', sub: true, can: function (p) { return p.is_admin || p.can_dre !== false; } },
     lancamentos: { label: 'Lançamentos', href: '/lancamentos', sub: true, can: function (p) { return p.is_admin || p.can_lancamentos === true; } },

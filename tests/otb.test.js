@@ -95,7 +95,7 @@ test('OTB: quem só tem "ver" não edita; editar exige admin ou can_otb_editar',
 
 test('OTB: ligado no menu (setor Financeiro), rota /fluxo-otb e a tela temporária antiga saiu', () => {
   const sidebar = ler('sidebar.js'), vercel = ler('vercel.json');
-  assert.match(sidebar, /otb: \{ label: 'Fluxo Financeiro \(OTB\)', href: '\/fluxo-otb'/);
+  assert.match(sidebar, /otb: \{ label: 'Fluxo de Caixa', href: '\/fluxo-otb'/);
   assert.match(sidebar, /\{ id: 'financeiro', label: 'Financeiro', items: \[[^\]]*'otb'/);
   assert.match(vercel, /"source": "\/fluxo-otb", "destination": "\/otb\.html"/);
   assert.doesNotMatch(sidebar, /tmp_fluxo/);
@@ -121,4 +121,16 @@ test('OTB: sem as colunas "Consolidado" na tabela', () => {
   assert.doesNotMatch(html, />Consolidado</);
   assert.doesNotMatch(codigo, /data-cons/);
   assert.doesNotMatch(html, /"Consolidado" soma/);
+});
+
+// 02/12: "mude o nome do fluxo OTB para fluxo de caixa" (o endereço /fluxo-otb continua, para não quebrar links).
+test('OTB: o nome que aparece é "Fluxo de Caixa" (menu, Home, título, ajuda e permissões)', () => {
+  assert.match(ler('sidebar.js'), /otb: \{ label: 'Fluxo de Caixa', href: '\/fluxo-otb'/);
+  assert.match(ler('index.html'), /<div class="dash-card-title">Fluxo de Caixa<\/div>/);
+  assert.match(ler('otb.html'), /<title>SAFI \| Fluxo de Caixa<\/title>/);
+  assert.match(ler('otb.html'), /<h1>Fluxo de Caixa<\/h1>/);
+  assert.match(ler('ajuda-conteudo.js'), /titulo: 'Fluxo de Caixa'/);
+  assert.match(ler('admin.html'), /Fluxo de Caixa — ver/);
+  assert.match(ler('admin.html'), /Fluxo de Caixa — editar/);
+  for (const a of ['sidebar.js', 'index.html', 'otb.html', 'admin.html']) assert.doesNotMatch(ler(a), /Fluxo Financeiro \(OTB\)/, a);
 });
