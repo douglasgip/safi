@@ -169,3 +169,11 @@ test('meta: na tela larga (computador) a imagem empilha as partes, para não sai
   const f = codigo.match(/async function imagemDaMeta\(\)[\s\S]*?\n    }\n/)[0];
   assert.match(f, /if \(innerWidth >= 1000\)/);
 });
+
+test('meta: rodapé mostra quando foi a última atualização (02/12, pedido do Douglas)', () => {
+  const textoAtualizado = extrairFuncao(codigo, 'textoAtualizado', {});
+  assert.strictEqual(textoAtualizado('2026-12-02T11:51'), 'Atualizado pela última vez em: 02/12 às 11:51');
+  assert.strictEqual(textoAtualizado(null), 'Atualizado todo dia', 'sem dado ainda, mantém o texto antigo');
+  assert.match(html, /id="rodape"/);
+  assert.match(codigo, /textoAtualizado\(data\.atualizado_em\)/);
+});
