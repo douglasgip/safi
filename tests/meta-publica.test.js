@@ -133,11 +133,19 @@ test('meta: imagem para compartilhar = topo + total + operações, sem os botõe
   assert.match(html, /\.capturando \.trilho \.enche::after \{ display: none; \}/);
 });
 
-test('meta: no celular o botão manda a imagem junto (preparada antes do toque); no computador fica o link só com texto', () => {
+test('meta: o botão manda a imagem junto (preparada antes do toque) pelo compartilhar do aparelho', () => {
   assert.match(codigo, /setTimeout\(async \(\) => \{\s*try \{ const b = await imagemDaMeta\(\)/);
-  assert.match(codigo, /matchMedia\('\(pointer: coarse\)'\)/);
   assert.match(codigo, /navigator\.share\(\{ files: \[arquivoMeta\], text: texto \}\)/);
-  assert.match(codigo, /if \(err\.name !== 'AbortError'\) location\.href = zap\.href/);
+  assert.match(codigo, /if \(err\.name !== 'AbortError'\) copiarEAbrir\(/);
+});
+
+// 02/12: "quando eu compartilho no whatsapp (computador) não vai imagem nenhuma junto". O computador só copiava a
+// imagem e abria o WhatsApp com o texto (tinha que colar com Ctrl+V). O Windows com Edge/Chrome tem o mesmo
+// "compartilhar" do celular, e o WhatsApp do computador aparece nele: agora usa ele também no computador.
+test('meta: no computador também usa o compartilhar do sistema (Windows) com a imagem, não só no celular', () => {
+  const clique = codigo.match(/zap\.addEventListener\('click'[\s\S]*?\n    \}\);/)[0];
+  assert.doesNotMatch(clique, /pointer: coarse/, 'não pode limitar o compartilhar com imagem ao celular');
+  assert.match(clique, /if \(navigator\.canShare && navigator\.canShare\(\{ files: \[arquivoMeta\] \}\)\) \{/);
 });
 
 test('meta: prévia do link no WhatsApp usa endereço completo da imagem', () => {

@@ -686,26 +686,33 @@
       liberar();   // sem imagem (erro), o botão volta mesmo assim, só com o texto
     }, 3500);
     setTimeout(liberar, 15000);   // trava de segurança: nunca fica preso em "Preparando"
-    zap.addEventListener('click', async ev => {
-      if (!arquivoMeta) return;   // sem imagem: link normal, só com o texto
-      const texto = mensagemWhatsApp(M);
-      const celular = matchMedia('(pointer: coarse)').matches;
-      if (celular && navigator.canShare && navigator.canShare({ files: [arquivoMeta] })) {
-        ev.preventDefault();
-        // no iPhone o WhatsApp às vezes ignora o texto que vai junto da imagem: deixa copiado para colar na legenda
-        try { navigator.clipboard.writeText(texto).catch(() => {}); } catch (e) {}
-        navigator.share({ files: [arquivoMeta], text: texto }).catch(err => { if (err.name !== 'AbortError') location.href = zap.href; });
-        return;
-      }
-      if (!navigator.clipboard || !window.ClipboardItem) return;
-      ev.preventDefault();
+    // Plano B (navegador sem o "compartilhar" com arquivo, ou se ele falhar): copia a imagem e abre o WhatsApp com o
+    // texto — aí é colar a imagem com Ctrl+V.
+    async function copiarEAbrir(novaAba) {
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': arquivoMeta })]);
         aviso('Imagem copiada. No WhatsApp, escolha a conversa e cole a imagem com Ctrl+V (o texto já vai escrito).');
       } catch (e) {
         aviso('');
       }
-      window.open(zap.href, '_blank', 'noopener');
+      if (novaAba) window.open(zap.href, '_blank', 'noopener'); else location.href = zap.href;
+    }
+    zap.addEventListener('click', async ev => {
+      if (!arquivoMeta) return;   // sem imagem: link normal, só com o texto
+      const texto = mensagemWhatsApp(M);
+      // Celular e computador (02/12: Windows com Edge/Chrome também tem): menu de compartilhar do sistema com a
+      // imagem + o texto; é só escolher o WhatsApp e a conversa.
+      if (navigator.canShare && navigator.canShare({ files: [arquivoMeta] })) {
+        ev.preventDefault();
+        // o WhatsApp às vezes ignora o texto que vai junto da imagem: deixa copiado para colar na legenda
+        try { navigator.clipboard.writeText(texto).catch(() => {}); } catch (e) {}
+        aviso('Escolha o WhatsApp e a conversa. Se o texto não vier junto, é só colar na legenda (já está copiado).');
+        navigator.share({ files: [arquivoMeta], text: texto }).catch(err => { if (err.name !== 'AbortError') copiarEAbrir(false); });
+        return;
+      }
+      if (!navigator.clipboard || !window.ClipboardItem) return;
+      ev.preventDefault();
+      copiarEAbrir(true);
     });
     }
 
