@@ -15,7 +15,7 @@ const TABELAS = /from\(['"](pedidos|pedidos_parcelas|despesas_fixas|despesas_fix
 
 // Telas e funções que continuam no ar.
 const TELAS = fs.readdirSync(caminho('.')).filter(f => f.endsWith('.html'));
-const FUNCOES = ['_ds/admin-create-user_index.ts', '_ds/admin-update-user_index.ts', '_ds/geronia-chat_index.ts'];
+const FUNCOES = ['_ds/admin-create-user_index.ts', '_ds/admin-update-user_index.ts', '_ds/geronia-chat_index.ts', '_ds/avisos-diarios_index.ts'];
 
 test('os arquivos das telas retiradas não existem mais', () => {
   for (const f of ARQUIVOS) assert.ok(!fs.existsSync(caminho(f)), f + ' ainda existe');
