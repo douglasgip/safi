@@ -167,7 +167,7 @@
       { id: 'ecom', titulo: 'E-commerce', empresas: [['GIP', 'G I P'], ['EP', 'E. P.']] },
       { id: 'lojas', titulo: 'PDVs / Lojas', empresas: [['ISA', 'I S A'], ['VIA', 'V I A']] },
     ];
-    const TIPOS = { e: 'Entrada', s: 'Saída', i: 'Informativa' };
+    const TIPOS = { e: 'Entrada', s: 'Saída', p: 'Depois do saldo (projetada)', i: 'Informativa' };
     const NOME_MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
     const PERIODO_KEY = 'safi_otb_periodo';
     const rotMes = m => NOME_MES[+m.slice(5, 7) - 1] + '/' + m.slice(2, 4);
@@ -200,24 +200,26 @@
 
     // Entradas, saídas e saldo por empresa e mês (+ total do bloco). Cada mês fecha sozinho (sem saldo anterior).
     // Linha informativa ou oculta não entra na soma.
+    // 07/12/2026: linhas tipo "p" (A receber / vendas projetadas) ficam depois do saldo atual do mês:
+    // fech = saldo projetado p/ fechamento = saldo (entradas - saídas) + projetadas.
     function calcularBloco(linhas, val, empresas, meses) {
       const r2 = x => Math.round(x * 100) / 100;
       const r = { total: {} };
-      meses.forEach(m => { r.total[m] = { ent: 0, sai: 0, saldo: 0 }; });
+      meses.forEach(m => { r.total[m] = { ent: 0, sai: 0, saldo: 0, proj: 0, fech: 0 }; });
       empresas.forEach(emp => {
         r[emp] = {};
         meses.forEach(m => {
-          let ent = 0, sai = 0;
+          let ent = 0, sai = 0, proj = 0;
           linhas.forEach(l => {
             if (!l.ativo || l.tipo === 'i') return;
             const v = val[chave(l.id, emp, m)];
             if (v == null) return;
-            if (l.tipo === 'e') ent += Number(v); else if (l.tipo === 's') sai += Number(v);
+            if (l.tipo === 'e') ent += Number(v); else if (l.tipo === 's') sai += Number(v); else if (l.tipo === 'p') proj += Number(v);
           });
-          r[emp][m] = { ent: r2(ent), sai: r2(sai), saldo: r2(ent - sai) };
-          r.total[m].ent = r2(r.total[m].ent + ent);
-          r.total[m].sai = r2(r.total[m].sai + sai);
-          r.total[m].saldo = r2(r.total[m].saldo + ent - sai);
+          r[emp][m] = { ent: r2(ent), sai: r2(sai), saldo: r2(ent - sai), proj: r2(proj), fech: r2(ent - sai + proj) };
+          const t = r.total[m];
+          t.ent = r2(t.ent + ent); t.sai = r2(t.sai + sai); t.saldo = r2(t.saldo + ent - sai);
+          t.proj = r2(t.proj + proj); t.fech = r2(t.fech + ent - sai + proj);
         });
       });
       return r;
@@ -306,7 +308,10 @@
       const sec = (rot) => '<tr class="sec"><td colspan="' + cols + '">' + rot + '</td></tr>';
       h += sec('Entradas') + lin.filter(l => l.tipo === 'e').map(linhaDados).join('') + linhaTot('Total de entradas', 'ent', 'tot');
       h += sec('Saídas') + lin.filter(l => l.tipo === 's').map(linhaDados).join('') + linhaTot('Total de saídas', 'sai', 'tot');
-      h += linhaTot('Saldo do mês', 'saldo', 'tot');
+      // 07/12/2026: as 3 linhas de saldo da planilha nova
+      h += linhaTot('Saldo atual do mês / necessidade', 'saldo', 'tot');
+      h += lin.filter(l => l.tipo === 'p').map(linhaDados).join('');
+      h += linhaTot('Saldo projetado p/ fechamento', 'fech', 'tot');
       const inf = lin.filter(l => l.tipo === 'i');
       if (inf.length) h += sec('Informativos (fora da soma)') + inf.map(linhaDados).join('');
       return h + '</tbody>';
@@ -326,8 +331,8 @@
         const [b, emp, m, campo] = td.dataset.t.split('|');
         const v = tot[b][emp][m][campo];
         td.textContent = fmt(v);
-        td.classList.toggle('neg', campo === 'saldo' && v < 0);
-        td.classList.toggle('pos', campo === 'saldo' && v > 0);
+        td.classList.toggle('neg', (campo === 'saldo' || campo === 'fech') && v < 0);
+        td.classList.toggle('pos', (campo === 'saldo' || campo === 'fech') && v > 0);
       });
       // Cards: sempre o MÊS ATUAL (vigente), e-commerce + lojas, qualquer que seja o período da tabela.
       // Com o mês atual na tabela, usa o que está na tela (inclusive o digitado e ainda não salvo).
@@ -424,7 +429,7 @@
       g('lin-modal').classList.add('open');
     }
     function desenharLinhas() {
-      const ordemTipo = { e: 0, s: 1, i: 2 };
+      const ordemTipo = { e: 0, s: 1, p: 2, i: 3 };
       LIN_RASCUNHO.sort((a, b) => ordemTipo[a.tipo] - ordemTipo[b.tipo] || a.ordem - b.ordem);
       g('lin-lista').innerHTML = LIN_RASCUNHO.map((l, i) => '<div class="lin-row' + (l.ativo ? '' : ' oculta') + '" data-i="' + i + '">' +
         '<input type="text" data-f="nome" value="' + esc(l.nome) + '" placeholder="Nome da linha">' +
@@ -452,7 +457,7 @@
       desenharLinhas();
     });
     function renumerar() {
-      const ordemTipo = { e: 0, s: 1, i: 2 };
+      const ordemTipo = { e: 0, s: 1, p: 2, i: 3 };
       LIN_RASCUNHO.sort((a, b) => ordemTipo[a.tipo] - ordemTipo[b.tipo] || a.ordem - b.ordem).forEach((l, i) => { l.ordem = (i + 1) * 10; });
     }
     g('lin-nova').addEventListener('click', () => {

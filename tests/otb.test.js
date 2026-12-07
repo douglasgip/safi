@@ -134,3 +134,27 @@ test('OTB: o nome que aparece é "Fluxo de Caixa" (menu, Home, título, ajuda e 
   assert.match(ler('admin.html'), /Fluxo de Caixa — editar/);
   for (const a of ['sidebar.js', 'index.html', 'otb.html', 'admin.html']) assert.doesNotMatch(ler(a), /Fluxo Financeiro \(OTB\)/, a);
 });
+
+// 07/12: planilha "FLUXO DE CAIXA - SAFI (alteracao)" — sai a linha amarela "A receber vendas projetadas" das entradas;
+// no fim entram 3 linhas: Saldo atual do mês / necessidade (entradas - saídas), A receber / vendas projetadas (digitada)
+// e Saldo projetado p/ fechamento (saldo atual + vendas projetadas).
+test('OTB: vendas projetadas ficam DEPOIS do saldo (tipo "p") e formam o saldo projetado p/ fechamento', () => {
+  const linhas = ECOM.linhas.map(l => l.nome === 'A receber vendas projetadas' ? { ...l, tipo: 'p' } : l);
+  const r = calcularBloco(linhas, ECOM.val, ['GIP', 'EP'], MESES);
+  const col = (emp, campo) => MESES.map(m => r[emp][m][campo]);
+  // planilha nova: GIP nov = 326.890 de entradas (sem os 300.000 projetados)
+  assert.deepStrictEqual(col('GIP', 'ent'), [326890, 0, 0]);
+  assert.deepStrictEqual(col('GIP', 'saldo'), [-208210, -1196070, -330290]);
+  assert.deepStrictEqual(col('GIP', 'proj'), [300000, 1300000, 800000]);
+  assert.deepStrictEqual(col('GIP', 'fech'), [91790, 103930, 469710]);
+  assert.deepStrictEqual(MESES.map(m => r.total[m].fech), [149630, 121451, 191940]);
+  assert.deepStrictEqual(MESES.map(m => r.total[m].proj), [340000, 1420000, 800000]);
+});
+
+test('OTB: a tabela mostra as 3 linhas de saldo no fim e o tipo novo aparece no editor de linhas', () => {
+  assert.match(codigo, /linhaTot\('Saldo atual do mês \/ necessidade', 'saldo'/);
+  assert.match(codigo, /lin\.filter\(l => l\.tipo === 'p'\)\.map\(linhaDados\)/);
+  assert.match(codigo, /linhaTot\('Saldo projetado p\/ fechamento', 'fech'/);
+  assert.match(codigo, /const TIPOS = \{[^}]*p: '[^']+'/);
+  assert.match(codigo, /const ordemTipo = \{ e: 0, s: 1, p: 2, i: 3 \}/);
+});
