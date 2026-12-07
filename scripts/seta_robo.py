@@ -67,6 +67,9 @@ RELATORIOS = {
     'listagem': (1, ['codigo', 'data', 'total']),
 }
 TENTATIVAS_RELATORIO = 3  # se exportar o relatório trocado, tenta de novo antes de desistir
+# 07/12/2026: no 2º dia da rodada o Seta às vezes ignora a data digitada e exporta anos de vendas (listagem de 14 MB).
+# A listagem é conferida com o dia pedido; se vier outro período, redigita as datas (mais devagar) e refaz o dia.
+TENTATIVAS_PERIODO = 3
 
 
 LOG = os.path.join(PASTA, 'robo.log')
@@ -111,9 +114,16 @@ def arquivo(loja, dia, rel):
 
 # ---------- leitura das planilhas ----------
 
+class PlanilhaIlegivel(RuntimeError):
+    """O leitor não abriu a planilha (07/12: listagem de 14 MB com anos de vendas quebrou o xlrd)."""
+
+
 def ler_planilha(caminho, colunas):
     import xlrd
-    s = xlrd.open_workbook(caminho).sheet_by_index(0)
+    try:
+        s = xlrd.open_workbook(caminho).sheet_by_index(0)
+    except Exception as e:
+        raise PlanilhaIlegivel('não consegui ler a planilha %s (%s: %s)' % (os.path.basename(caminho), type(e).__name__, e))
     cab = [str(c).strip().lower() for c in s.row_values(0)] if s.nrows else []
     faltam = [c for c in colunas if c not in cab]
     if faltam:
@@ -128,6 +138,15 @@ def ler_planilha(caminho, colunas):
             l['data'] = str(l['data']).strip()
         linhas.append(l)
     return linhas
+
+
+MESES_SETA = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+
+def datas_fora_do_dia(listagem, dia):
+    """Datas da listagem diferentes do dia pedido (o Seta escreve "05-Dec-26", sempre com o mês em inglês)."""
+    certo = '%02d-%s-%02d' % (dia.day, MESES_SETA[dia.month - 1], dia.year % 100)
+    return sorted({l['data'] for l in listagem if l['data'] != certo})
 
 
 def conferencia_local(resumo, listagem):
@@ -210,16 +229,17 @@ def clicar(form, ponto, pausa=0.5):
     time.sleep(pausa)
 
 
-def teclas(t, pausa=0.3):
+def teclas(t, pausa=0.3, entre=0.05):
     from pywinauto.keyboard import send_keys
-    send_keys(t, pause=0.05)
+    send_keys(t, pause=entre)
     time.sleep(pausa)
 
 
-def digitar_data(form, campo, dia):
-    clicar(form, REL[campo])
-    teclas('{HOME}')
-    teclas(dia.strftime('%d%m%Y'), pausa=0.4)
+def digitar_data(form, campo, dia, vez=1):
+    """vez > 1: nova tentativa depois de o Seta ignorar a data; espera mais e digita mais devagar."""
+    clicar(form, REL[campo], pausa=0.6 * vez)
+    teclas('{HOME}', pausa=0.3 * vez)
+    teclas(dia.strftime('%d%m%Y'), pausa=0.4 * vez, entre=0.05 * vez)
 
 
 class SemRegistros(Exception):
@@ -265,8 +285,10 @@ def fechar_mensagem(w):
         pass
 
 
-def salvar_como(caminho, espera=20):
+def salvar_como(caminho, espera=20, espera_arquivo=120):
     """Espera o "Save As" do Windows, digita o caminho completo e clica em Salvar.
+    espera_arquivo: se o Seta ignorou a data, o relatório sai com anos de vendas e demora a gravar (07/12: 14 MB);
+    esperar até ele terminar deixa a conferência das datas pegar o erro e refazer o dia, em vez de travar o Seta.
     Se no lugar dele o Seta mostrar um aviso de "sem registros", fecha o aviso e avisa com SemRegistros."""
     from pywinauto import Desktop
     if os.path.exists(caminho):
@@ -295,7 +317,7 @@ def salvar_como(caminho, espera=20):
     time.sleep(0.3)
     botao = [c for c in dlg.descendants() if c.class_name() == 'Button' and c.window_text().replace('&', '') == 'Salvar'][0]
     botao.click()
-    fim = time.time() + espera
+    fim = time.time() + espera_arquivo
     while time.time() < fim:
         if os.path.exists(caminho) and os.path.getsize(caminho) > 0:
             t1 = os.path.getsize(caminho)
@@ -460,31 +482,51 @@ def acionar_menu(top, nome_menu, item):
 
 def exportar_dia(top, form, loja, dia):
     """Na tela "Relatórios das vendas" aberta: data nos dois campos e exporta os dois relatórios.
-    Devolve False se o Seta avisar que não houve vendas no dia (nada exportado)."""
-    digitar_data(form, 'data_inicial', dia)
-    digitar_data(form, 'data_final', dia)
-    for rel, (setas, colunas) in RELATORIOS.items():
-        caminho = arquivo(loja, dia.isoformat(), rel)
-        for tentativa in range(1, TENTATIVAS_RELATORIO + 1):
-            focar(top)
-            clicar(form, REL['lista_relatorios'])
-            time.sleep(0.4 * tentativa)  # o Seta às vezes ignora as setas se vierem rápido demais
-            teclas('{HOME}' + '{DOWN}' * setas)
-            time.sleep(0.4 * tentativa)
-            clicar(form, REL['excel'])
-            try:
-                salvar_como(caminho)
-            except SemRegistros:
-                log('  %s %s: sem vendas no dia' % (loja, dia.strftime('%d/%m')))
-                return False
-            try:
-                ler_planilha(caminho, colunas)  # confere se saiu o relatório certo
-                break
-            except RuntimeError:
-                if tentativa == TENTATIVAS_RELATORIO:
-                    raise
-                log('  saiu o relatório errado em', os.path.basename(caminho), '- tentando de novo')
-        log('  salvei', os.path.basename(caminho))
+    Devolve False se o Seta avisar que não houve vendas no dia (nada exportado).
+    Confere as datas da listagem: se o Seta ignorou a data digitada (07/12/2026), redigita e refaz o dia."""
+    for vez in range(1, TENTATIVAS_PERIODO + 1):
+        digitar_data(form, 'data_inicial', dia, vez)
+        digitar_data(form, 'data_final', dia, vez)
+        try:
+            for rel, (setas, colunas) in RELATORIOS.items():
+                if exportar_relatorio(top, form, loja, dia, rel, setas, colunas) is False:
+                    return False
+            fora = datas_fora_do_dia(ler_planilha(arquivo(loja, dia.isoformat(), 'listagem'), ['data']), dia)
+            if not fora:
+                return True
+            erro = RuntimeError('o Seta exportou outro período (datas %s ... %s) no lugar de %s'
+                                % (fora[0], fora[-1], dia.strftime('%d/%m')))
+        except PlanilhaIlegivel as e:
+            erro = e
+        if vez == TENTATIVAS_PERIODO:
+            raise erro
+        log('  %s %s: %s - digito as datas de novo' % (loja, dia.strftime('%d/%m'), erro))
+
+
+def exportar_relatorio(top, form, loja, dia, rel, setas, colunas):
+    caminho = arquivo(loja, dia.isoformat(), rel)
+    for tentativa in range(1, TENTATIVAS_RELATORIO + 1):
+        focar(top)
+        clicar(form, REL['lista_relatorios'])
+        time.sleep(0.4 * tentativa)  # o Seta às vezes ignora as setas se vierem rápido demais
+        teclas('{HOME}' + '{DOWN}' * setas)
+        time.sleep(0.4 * tentativa)
+        clicar(form, REL['excel'])
+        try:
+            salvar_como(caminho)
+        except SemRegistros:
+            log('  %s %s: sem vendas no dia' % (loja, dia.strftime('%d/%m')))
+            return False
+        try:
+            ler_planilha(caminho, colunas)  # confere se saiu o relatório certo
+            break
+        except PlanilhaIlegivel:
+            raise  # planilha gigante/quebrada = período errado: quem resolve é o exportar_dia (redigita as datas)
+        except RuntimeError:
+            if tentativa == TENTATIVAS_RELATORIO:
+                raise
+            log('  saiu o relatório errado em', os.path.basename(caminho), '- tentando de novo')
+    log('  salvei', os.path.basename(caminho))
 
 
 def dia_sem_vendas(loja, dia):

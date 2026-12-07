@@ -100,8 +100,9 @@ test('robô do Seta: comando token enxerga a linha "token =" vazia (não lê a l
 
 test('robô do Seta: confere cada relatório logo após exportar e tenta de novo se vier trocado', () => {
   const py = ler('scripts/seta_robo.py');
-  const fn = py.match(/def exportar_dia\([\s\S]*?\r?\n\r?\n\r?\n/);
-  assert.ok(fn, 'exportar_dia não encontrada');
+  // 07/12: a exportação de cada relatório saiu do exportar_dia para o exportar_relatorio (o dia agora também refaz o período)
+  const fn = py.match(/def exportar_relatorio\([\s\S]*?\r?\n\r?\n\r?\n/);
+  assert.ok(fn, 'exportar_relatorio não encontrada');
   assert.match(fn[0], /for tentativa in range/);
   assert.match(fn[0], /salvar_como\(caminho\)[\s\S]*ler_planilha\(caminho, colunas\)/);
   assert.match(py, /TENTATIVAS_RELATORIO = [2-5]\b/);
@@ -360,4 +361,27 @@ test('robô do Seta: a fila de dias avulsos aceita HOJE só quando pedido (parci
   const lp = py.match(/def ler_pedidos\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
   assert.match(lp, /incluir_hoje = bool\(bruto\.get\('incluir_hoje'\)\)/);
   assert.match(lp, /if dia < hoje or \(incluir_hoje and dia == hoje\):/);
+});
+
+test('robô do Seta: data ignorada pelo Seta (07/12: saiu a listagem desde 2022) — confere as datas e refaz o dia', () => {
+  const py = ler('scripts/seta_robo.py');
+  // datas da listagem conferidas com o dia pedido, com o mês em inglês fixo (não depende do idioma do Windows)
+  const fora = py.match(/def datas_fora_do_dia\([\s\S]*?\r?\n\r?\n\r?\n/);
+  assert.ok(fora, 'datas_fora_do_dia não encontrada');
+  assert.match(py, /MESES_SETA = \['Jan', 'Feb', 'Mar'/);
+  assert.match(fora[0], /MESES_SETA\[dia\.month - 1\]/);
+  assert.doesNotMatch(fora[0], /strftime\('%b'\)|%b/);
+  // exportar_dia: redigita as datas e exporta de novo quando o período vem errado
+  const fn = py.match(/def exportar_dia\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
+  assert.match(fn, /for vez in range\(1, TENTATIVAS_PERIODO \+ 1\)/);
+  assert.match(fn, /digitar_data\(form, 'data_inicial', dia, vez\)[\s\S]*datas_fora_do_dia\(/);
+  assert.match(py, /TENTATIVAS_PERIODO = [2-5]\b/);
+  // relatório gigante (anos de vendas) demora a gravar: espera mais antes de desistir
+  assert.match(py, /def salvar_como\(caminho, espera=20, espera_arquivo=(\d+)\)/);
+  assert.ok(+py.match(/espera_arquivo=(\d+)/)[1] >= 90);
+  // planilha que o leitor não consegue abrir (gigante) vira PlanilhaIlegivel e entra na nova tentativa do dia
+  const lp = py.match(/def ler_planilha\([\s\S]*?\r?\n\r?\n\r?\n/)[0];
+  assert.match(lp, /except Exception as e:[\s\S]*raise PlanilhaIlegivel/);
+  assert.match(py, /class PlanilhaIlegivel\(RuntimeError\)/);
+  assert.match(fn, /except PlanilhaIlegivel/);
 });
