@@ -7,6 +7,7 @@
 //     nomeArquivo: () => 'SAFI-Painel-do-Conselho-2026-08',
 //     coletar: async (sel) => ({ blocos: [...], contextoIA: '...' })   // sel = { orientacao, opcoes:{id:true/false} }
 //   })
+//   orientacaoPadrao: 'horizontal' ou () => ...  -> orientação já marcada ao abrir a janela (padrão: vertical).
 //   semBotao: true  -> não põe o botão no topo; a tela chama SafiPdf.abrir() de onde quiser.
 //   filtrosNoPdf: false -> os filtros vão só para o registro, não são impressos no PDF.
 //
@@ -283,13 +284,14 @@
     var ov = $('#sp-janela');
     if (!ov) { ov = document.createElement('div'); ov.id = 'sp-janela'; ov.className = 'sp-ov'; ov.addEventListener('mousedown', function (e) { if (e.target === ov && !ocupado) fecharJanela(); }); document.body.appendChild(ov); }
     var filtros = []; try { filtros = CFG.filtros() || []; } catch (e) {}
+    var orPad = 'vertical'; try { orPad = (typeof CFG.orientacaoPadrao === 'function' ? CFG.orientacaoPadrao() : CFG.orientacaoPadrao) || 'vertical'; } catch (e) {}
     ov.innerHTML =
       '<div class="sp-card" role="dialog" aria-modal="true">' +
         '<div class="sp-t">Gerar PDF — ' + esc(CFG.titulo) + '</div>' +
         '<div class="sp-s">O arquivo usa os filtros que estão selecionados agora, em folha A4.</div>' +
         '<div class="sp-filtros">' + (filtros.length ? filtros.map(function (f) { return '<b>' + esc(f[0]) + ':</b> ' + esc(f[1]); }).join('<br>') : 'Sem filtros.') + '</div>' +
         '<div class="sp-lbl2">Orientação da folha</div>' +
-        '<div class="sp-orient"><label><input type="radio" name="sp-or" value="vertical" checked><span class="fo"></span>Vertical</label><label><input type="radio" name="sp-or" value="horizontal"><span class="fo h"></span>Horizontal</label></div>' +
+        '<div class="sp-orient"><label><input type="radio" name="sp-or" value="vertical"' + (orPad === 'horizontal' ? '' : ' checked') + '><span class="fo"></span>Vertical</label><label><input type="radio" name="sp-or" value="horizontal"' + (orPad === 'horizontal' ? ' checked' : '') + '><span class="fo h"></span>Horizontal</label></div>' +
         '<div class="sp-lbl2">O que incluir</div>' +
         '<div class="sp-ops">' + opcoesComExtras().map(function (o) {
           return '<label><input type="checkbox" data-op="' + esc(o.id) + '"' + (o.padrao === false ? '' : ' checked') + '><span>' + esc(o.label) + (o.dica ? '<small>' + esc(o.dica) + '</small>' : '') + '</span></label>';

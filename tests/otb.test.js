@@ -158,3 +158,53 @@ test('OTB: a tabela mostra as 3 linhas de saldo no fim e o tipo novo aparece no 
   assert.match(codigo, /const TIPOS = \{[^}]*p: '[^']+'/);
   assert.match(codigo, /const ordemTipo = \{ e: 0, s: 1, p: 2, i: 3 \}/);
 });
+
+// 08/12/2026 (pedido do Douglas): o Fluxo de Caixa exporta para PDF, para imprimir numa folha A4 (sulfite).
+test('OTB PDF: a tabela de cada bloco sai igual à tela (seções, totais, 3 linhas de saldo e informativos)', () => {
+  const fmt = extrairFuncao(codigo, 'fmt', {});
+  const rotMes = m => ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][+m.slice(5, 7) - 1] + '/' + m.slice(2, 4);
+  const tabelaPdfOtb = extrairFuncao(codigo, 'tabelaPdfOtb', { calcularBloco, chave, fmt, rotMes, fontePdfOtb: extrairFuncao(codigo, 'fontePdfOtb', {}) });
+  const linhas = ECOM.linhas.map(l => l.nome === 'A receber vendas projetadas' ? { ...l, tipo: 'p' } : l);
+  const B = { id: 'ecom', titulo: 'E-commerce', empresas: [['GIP', 'G I P'], ['EP', 'E. P.']] };
+  const t = j(tabelaPdfOtb(B, linhas, ECOM.val, MESES));
+  assert.strictEqual(t.tipo, 'tabela');
+  assert.strictEqual(t.opcao, 'ecom');
+  assert.strictEqual(t.colunas.length, 1 + 2 * 3);
+  assert.deepStrictEqual(t.colunas.slice(1).map(c => c.h), ['GIP\nNOV/26', 'GIP\nDEZ/26', 'GIP\nJAN/27', 'E.P.\nNOV/26', 'E.P.\nDEZ/26', 'E.P.\nJAN/27']);
+  const rot = t.linhas.map(l => l.c[0]);
+  assert.deepStrictEqual(rot, ['Entradas', 'Contas a receber', 'Resgate saldo vendas', 'Total de entradas',
+    'Saídas', 'Contas a pagar', 'Pedidos a faturar', 'Prov. desp. operacionais', 'Desp. pessoal / FOPA', 'Impostos - D.A.S', 'Alfândega', 'Total de saídas',
+    'Saldo atual do mês / necessidade', 'A receber vendas projetadas', 'Saldo projetado p/ fechamento',
+    'Informativos (fora da soma)', 'Investimentos']);
+  const linha = nome => t.linhas.find(l => l.c[0] === nome);
+  assert.strictEqual(linha('Entradas').k, 'H');
+  assert.strictEqual(linha('Total de entradas').k, 'T');
+  assert.deepStrictEqual(linha('Saldo atual do mês / necessidade').c.slice(1, 4), ['-208.210', '-1.196.070', '-330.290']);
+  assert.deepStrictEqual(linha('Saldo projetado p/ fechamento').c.slice(1, 4), ['91.790', '103.930', '469.710']);
+  assert.ok(linha('Saldo atual do mês / necessidade').cor[1], 'saldo negativo destacado');
+  assert.ok(!linha('Saldo projetado p/ fechamento').cor[1], 'saldo positivo sem destaque');
+  assert.deepStrictEqual(linha('Investimentos').c.slice(1, 4), ['', '0', '740.000'], 'vazio fica em branco');
+  // linha oculta não sai no PDF
+  const oculta = linhas.map(l => l.nome === 'Alfândega' ? { ...l, ativo: false } : l);
+  assert.ok(!j(tabelaPdfOtb(B, oculta, ECOM.val, MESES)).linhas.some(l => l.c[0] === 'Alfândega'));
+});
+
+test('OTB PDF: letra diminui com mais meses, para caber na folha', () => {
+  const fontePdfOtb = extrairFuncao(codigo, 'fontePdfOtb', {});
+  assert.ok(fontePdfOtb(7) >= 8);
+  assert.ok(fontePdfOtb(25) < fontePdfOtb(13) && fontePdfOtb(13) < fontePdfOtb(7));
+  assert.ok(fontePdfOtb(25) >= 5);
+});
+
+test('OTB PDF: botão "Gerar PDF" ligado na tela (A4, mesmo motor das outras telas)', () => {
+  assert.match(html, /<script src="\/pdf\.js"><\/script>/);
+  assert.match(codigo, /SafiPdf\.iniciar\(\{\s*chave: 'otb'/);
+  assert.match(codigo, /tabelaPdfOtb\(B, linhasDo\(B\.id\), efetivos\(\), MESES\)/);
+});
+
+test('OTB PDF: janela já vem em "horizontal" quando o período passa de 3 meses (a pessoa pode trocar)', () => {
+  const pdf = ler('pdf.js');
+  assert.match(pdf, /orientacaoPadrao/);
+  assert.match(pdf, /value="vertical"' \+ \(orPad === 'horizontal' \? '' : ' checked'\)/);
+  assert.match(codigo, /orientacaoPadrao: \(\) => MESES\.length > 3 \? 'horizontal' : 'vertical'/);
+});

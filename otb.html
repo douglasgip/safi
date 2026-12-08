@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/user-menu.js"></script>
   <script src="/sidebar.js"></script>
+  <script src="/pdf.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
@@ -245,6 +246,38 @@
         else if (o == null || Number(o) !== Number(v)) gravar.push(k);
       });
       return { gravar, apagar };
+    }
+
+    // ---------- PDF (08/12/2026: imprimir numa folha A4) ----------
+    // Letra da tabela conforme o número de colunas (1 + empresas x meses): 3 meses cabem folgados; 12 meses, em letra miúda.
+    function fontePdfOtb(nCols) { return nCols <= 7 ? 8 : nCols <= 13 ? 6.8 : nCols <= 19 ? 5.8 : 5; }
+    // Bloco "tabela" do pdf.js com o mesmo conteúdo da tela: seções, totais, as 3 linhas de saldo e os informativos.
+    function tabelaPdfOtb(B, linhas, val, meses) {
+      const emps = B.empresas.map(e => e[0]);
+      const lin = linhas.filter(l => l.ativo).sort((a, b) => a.ordem - b.ordem);
+      const tot = calcularBloco(linhas, val, emps, meses);
+      const n = v => v == null ? '' : fmt(v);
+      const out = [];
+      const dados = l => out.push({ c: [l.nome].concat(...emps.map(emp => meses.map(m => n(val[chave(l.id, emp, m)])))) });
+      const total = (rot, campo, destacaNeg) => {
+        const c = [rot], cor = {};
+        emps.forEach(emp => meses.forEach(m => { const v = tot[emp][m][campo]; if (destacaNeg && v < 0) cor[c.length] = [185, 28, 28]; c.push(n(v)); }));
+        out.push({ c, k: 'T', cor });
+      };
+      const sec = rot => out.push({ c: [rot].concat(Array(emps.length * meses.length).fill('')), k: 'H' });
+      sec('Entradas'); lin.filter(l => l.tipo === 'e').forEach(dados); total('Total de entradas', 'ent');
+      sec('Saídas'); lin.filter(l => l.tipo === 's').forEach(dados); total('Total de saídas', 'sai');
+      total('Saldo atual do mês / necessidade', 'saldo', true);
+      lin.filter(l => l.tipo === 'p').forEach(dados);
+      total('Saldo projetado p/ fechamento', 'fech', true);
+      const inf = lin.filter(l => l.tipo === 'i');
+      if (inf.length) { sec('Informativos (fora da soma)'); inf.forEach(dados); }
+      const nCols = 1 + emps.length * meses.length;
+      return {
+        tipo: 'tabela', opcao: B.id, titulo: B.titulo + ' - fluxo financeiro projetado', fonte: fontePdfOtb(nCols),
+        colunas: [{ h: 'Fluxo financeiro projetado', al: 'left', larg: nCols <= 7 ? 2.6 : 3.4 }].concat(...B.empresas.map(e => meses.map(m => ({ h: e[1].replace(/ /g, '') + String.fromCharCode(10) + rotMes(m), al: 'right', larg: 1 })))),
+        linhas: out,
+      };
     }
 
     // ---------- estado ----------
@@ -499,6 +532,30 @@
       me.id = data.session.user.id;
       podeEditar = !!(me.is_admin || me.can_otb_editar === true);
       SafiSidebar.apply('ot', me, { email: data.session.user.email, sb });
+      if (window.SafiPdf) SafiPdf.iniciar({
+        chave: 'otb', titulo: 'Fluxo de Caixa', sb, profile: me, accent: '#38bdf8',
+        orientacaoPadrao: () => MESES.length > 3 ? 'horizontal' : 'vertical',
+        opcoes: [
+          { id: 'cards', label: 'Resumo do mês atual (saldo, entradas e saídas)', padrao: true },
+          { id: 'ecom', label: 'E-commerce (GIP e E.P.)', padrao: true },
+          { id: 'lojas', label: 'PDVs / Lojas (ISA e VIA)', padrao: true },
+          { id: 'notas', label: 'Observações (como o saldo é calculado)', padrao: true },
+        ],
+        filtros: () => [['Período', rotMes(MESES[0]) + (MESES.length > 1 ? ' a ' + rotMes(MESES[MESES.length - 1]) : '')]],
+        nomeArquivo: () => 'SAFI-Fluxo-de-Caixa-' + MESES[0].slice(0, 7) + (MESES.length > 1 ? '-a-' + MESES[MESES.length - 1].slice(0, 7) : ''),
+        coletar: () => {
+          const mesCard = mesAtual(0) + '-01', mm = rotMes(mesCard);
+          const rm = resumoMes(BLOCOS, LINHAS, MESES.includes(mesCard) ? efetivos() : VAL_ATUAL, mesCard);
+          const blocos = [{ tipo: 'kpis', opcao: 'cards', titulo: 'Mês atual (' + mm + ')', itens: [
+            { l: 'Saldo de ' + mm, v: brl(rm.saldo), vCor: rm.saldo < 0 ? [185, 28, 28] : null, linhas: [{ t: 'E-commerce ' + brl(rm.ecom.saldo) }, { t: 'Lojas ' + brl(rm.lojas.saldo) }] },
+            { l: 'Entradas de ' + mm, v: brl(rm.ent), linhas: [{ t: 'E-commerce + lojas' }] },
+            { l: 'Saídas de ' + mm, v: brl(rm.sai), linhas: [{ t: 'E-commerce + lojas' }] },
+          ] }];
+          BLOCOS.forEach(B => blocos.push(tabelaPdfOtb(B, linhasDo(B.id), efetivos(), MESES)));
+          blocos.push({ tipo: 'nota', opcao: 'notas', texto: 'Cada mês fecha sozinho: saldo atual do mês = entradas - saídas do próprio mês. Saldo projetado p/ fechamento = saldo atual do mês + a receber / vendas projetadas. Linhas informativas ficam fora da soma.' });
+          return { blocos };
+        },
+      });
       if (!podeEditar) g('ot-sub').textContent += ' Você tem acesso só para ver.';
       let de = mesAtual(0), ate = mesAtual(2);
       try { const p = JSON.parse(localStorage.getItem(PERIODO_KEY) || 'null'); if (p && p[0] && p[1]) { de = p[0]; ate = p[1]; } } catch (e) {}
