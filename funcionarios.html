@@ -221,7 +221,10 @@
     .chart-svg-wrap { flex-shrink: 0; }
     .chart-legend { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 9px; }
     .legend-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-    .legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
+    .legend-total { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 9px; }
+    .legend-total .legend-swatch { box-shadow: none; }
+    .legend-total .legend-label, .legend-total .legend-value { color: #f1f5f9; }
     .legend-logo { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; background: #fff; border: 1px solid rgba(255,255,255,0.15); flex-shrink: 0; }
     .legend-label { flex: 1; color: #cbd5e1; font-weight: 600; }
     .legend-value { color: #64748b; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
@@ -283,10 +286,6 @@
       </select>
       <select class="filter-select" id="f-tempo">
         <option value="">Tempo de casa (todos)</option>
-        <option value="lt1">Menos de 1 ano</option>
-        <option value="1-3">1 a 3 anos</option>
-        <option value="3-5">3 a 5 anos</option>
-        <option value="5+">Mais de 5 anos</option>
       </select>
       <div class="filters-spacer"></div>
       <button class="btn-export" id="btn-export-func" onclick="exportXLSX()">
@@ -486,12 +485,25 @@
     const COMPANY_FLAG = { 'GIP Ecommerce': 'funcionarios_epgip', 'Exposição Paulista': 'funcionarios_exposicao', 'Via Closet': 'funcionarios_viacloset' };
     const MARCA_LOGOS = { 'Via Closet': '/public/viacloset_logo.png', 'Exposição Paulista': '/public/exposicaopaulista_logo.png', 'GIP Ecommerce': '/public/gipecommerce_logo.png' };
     const EMPRESA_COLORS = { 'Exposição Paulista': '#d97706', 'Via Closet': '#e11d48', 'GIP Ecommerce': '#6366f1' };
+    // Faixas de tempo de casa = degraus da tabela de prêmios (1, 3, 5, 8, 10, 15, 20, 25 e 30 anos).
     const TENURE_BUCKETS = [
-      { key: 'lt1', label: 'Menos de 1 ano', color: '#c7d2fe' },
-      { key: '1-3', label: '1 a 3 anos', color: '#a5b4fc' },
-      { key: '3-5', label: '3 a 5 anos', color: '#818cf8' },
-      { key: '5+', label: 'Mais de 5 anos', color: '#4f46e5' },
+      { key: 'lt1',   min: 0,  label: 'Menos de 1 ano',  color: '#e0e7ff' },
+      { key: '1-3',   min: 1,  label: '1 a 3 anos',      color: '#c7d2fe' },
+      { key: '3-5',   min: 3,  label: '3 a 5 anos',      color: '#a5b4fc' },
+      { key: '5-8',   min: 5,  label: '5 a 8 anos',      color: '#818cf8' },
+      { key: '8-10',  min: 8,  label: '8 a 10 anos',     color: '#6366f1' },
+      { key: '10-15', min: 10, label: '10 a 15 anos',    color: '#4f46e5' },
+      { key: '15-20', min: 15, label: '15 a 20 anos',    color: '#4338ca' },
+      { key: '20-25', min: 20, label: '20 a 25 anos',    color: '#3730a3' },
+      { key: '25-30', min: 25, label: '25 a 30 anos',    color: '#312e81' },
+      { key: '30+',   min: 30, label: '30 anos ou mais', color: '#1e1b4b' },
     ];
+    // Faixa pelos anos completos de casa.
+    function faixaTempoCasa(anos) {
+      let chave = TENURE_BUCKETS[0].key;
+      for (const b of TENURE_BUCKETS) if (anos >= b.min) chave = b.key;
+      return chave;
+    }
     const COPY_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 
     // Empresas em que o colaborador pode estar registrado (tabela do contrato com o Conekto). Vazio = padrão da gestão.
@@ -542,7 +554,7 @@
       if (years === 0) label = monthsLabel;
       else if (remMonths === 0) label = yearsLabel;
       else label = yearsLabel + ' e ' + monthsLabel;
-      const bucket = years < 1 ? 'lt1' : (years < 3 ? '1-3' : (years < 5 ? '3-5' : '5+'));
+      const bucket = faixaTempoCasa(years);
       return { label, bucket };
     }
 
@@ -587,7 +599,8 @@
         const logo = opts.logos && opts.logos[seg.label] ? `<img class="legend-logo" src="${opts.logos[seg.label]}" alt="">` : '';
         return `<div class="legend-row"><span class="legend-swatch" style="background:${seg.color}"></span>${logo}<span class="legend-label">${esc(seg.label)}</span><span class="legend-value">${seg.value} · ${pct}%</span></div>`;
       }).join('');
-      el.innerHTML = `<div class="chart-svg-wrap">${svg}</div><div class="chart-legend">${legend}</div>`;
+      const linhaTotal = opts.total ? `<div class="legend-row legend-total"><span class="legend-swatch"></span>${opts.logos ? '<span class="legend-logo" style="visibility:hidden"></span>' : ''}<span class="legend-label">Total</span><span class="legend-value">${total} · 100%</span></div>` : '';
+      el.innerHTML = `<div class="chart-svg-wrap">${svg}</div><div class="chart-legend">${legend}${linhaTotal}</div>`;
     }
 
     function updateCharts(rows) {
@@ -595,9 +608,10 @@
       allowedCompanies.forEach(c => empresaCounts[c] = 0);
       rows.forEach(r => { if (r.empresa in empresaCounts) empresaCounts[r.empresa]++; });
       const empresaSegments = allowedCompanies.map(c => ({ label: c, value: empresaCounts[c] || 0, color: EMPRESA_COLORS[c] }));
-      renderPieCard('chart-empresa-body', empresaSegments, { logos: MARCA_LOGOS, ariaLabel: 'Colaboradores por empresa' });
+      renderPieCard('chart-empresa-body', empresaSegments, { logos: MARCA_LOGOS, ariaLabel: 'Colaboradores por empresa', total: true });
 
-      const tenureCounts = { lt1: 0, '1-3': 0, '3-5': 0, '5+': 0 };
+      const tenureCounts = {};
+      TENURE_BUCKETS.forEach(b => tenureCounts[b.key] = 0);
       rows.forEach(r => {
         const b = tempoDeCasa(r.data_admissao).bucket;
         if (b && b in tenureCounts) tenureCounts[b]++;
@@ -605,6 +619,8 @@
       const tenureSegments = TENURE_BUCKETS.map(b => ({ label: b.label, value: tenureCounts[b.key], color: b.color }));
       renderPieCard('chart-tempo-body', tenureSegments, { ariaLabel: 'Colaboradores por tempo de casa' });
     }
+
+    document.getElementById('f-tempo').innerHTML = '<option value="">Tempo de casa (todos)</option>' + TENURE_BUCKETS.map(b => `<option value="${b.key}">${b.label}</option>`).join('');
 
     function populateEmpresaFilters() {
       const filterSel = document.getElementById('f-empresa');
