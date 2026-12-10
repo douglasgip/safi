@@ -161,7 +161,7 @@ window.SAFI_AJUDA = { telas: {
   },
 
   funcionarios: {
-    titulo: 'Funcionários', versao: 2,
+    titulo: 'Funcionários', versao: 3,
     resumo: 'Cadastro dos <b>colaboradores</b> de cada empresa — a fonte da verdade do grupo. Admissões, alterações e desligamentos feitos aqui vão automaticamente para o <b>Conekto</b> (ponto).',
     passos: [
       { t: 'Filtre a lista', d: 'Busque por nome e filtre por situação (ativos, desligados), empresa e tempo de casa.' },
@@ -171,7 +171,7 @@ window.SAFI_AJUDA = { telas: {
       { t: 'Acompanhe o Conekto', d: 'A coluna <b>Conekto</b> mostra ✓ Enviado, ⚠ Erro (passe o mouse para ver o motivo e clique para reenviar) ou Enviar. No formulário de edição, <b>Conferir no Conekto</b> mostra a situação lá e o que falta configurar (jornada, reconhecimento facial…).' },
       { t: 'Exporte', d: '<b>Exportar XLSX</b> baixa a lista filtrada.' },
     ],
-    dicas: ['O <b>tempo de casa</b> é calculado pela data de admissão.', 'Os gráficos mostram o quadro por empresa e por faixa de tempo de casa.'],
+    dicas: ['Passe o mouse no título de uma coluna e clique na <b>lupa</b> para filtrar só aquela coluna (ex.: "Sara" no Nome não traz quem mora em Sarandi). <b>Esc</b> limpa.', 'Clique no <b>título da coluna</b> para ordenar: 1º clique decrescente, 2º crescente, 3º volta ao normal.', 'O <b>tempo de casa</b> é calculado pela data de admissão.', 'Os gráficos mostram o quadro por empresa e por faixa de tempo de casa.'],
     naoFaz: ['Dados pessoais (CPF, telefone, endereço, e-mail) <b>não</b> são enviados ao GerônIA.', 'Excluir de vez é só do administrador e não avisa o Conekto — para quem saiu, use Desligar.', 'Jornada, horário, reconhecimento facial e código Domínio são configurados no próprio Conekto.'],
     quemVe: 'Quem tem a permissão Funcionários, empresa por empresa.',
     dados: 'Cadastro próprio.',

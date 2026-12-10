@@ -101,6 +101,16 @@
     .func-table { width: 100%; border-collapse: collapse; min-width: 960px; }
     .func-table thead th { position: sticky; top: 0; z-index: 2; background: #101728; text-align: left; padding: 14px 16px; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid rgba(255,255,255,0.07); white-space: nowrap; }
     .func-table thead th:last-child { z-index: 3; }
+    /* Lupa (filtro só da coluna) e ordenação ao clicar no título — 10/12/2026 */
+    .func-table thead th[data-col] { cursor: pointer; user-select: none; }
+    .th-cab { display: inline-flex; align-items: center; gap: 5px; }
+    .th-ord { font-size: 9px; color: #a5b4fc; min-width: 7px; }
+    .th-lupa { opacity: 0; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #94a3b8; cursor: pointer; transition: opacity .12s, background .12s; }
+    .func-table thead th:hover .th-lupa, .th-lupa:focus-visible, .th-lupa.on { opacity: 1; }
+    .th-lupa:hover { background: rgba(255,255,255,0.08); color: #f1f5f9; }
+    .th-lupa.on { color: #a5b4fc; background: rgba(165,180,252,0.12); }
+    .th-busca { display: none; margin-top: 8px; width: 100%; min-width: 110px; padding: 6px 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(165,180,252,0.35); border-radius: 7px; color: #f1f5f9; font-family: Inter, sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; outline: none; cursor: text; user-select: text; }
+    .func-table thead th.busca-aberta .th-busca { display: block; }
     .func-table td { padding: 13px 16px; font-size: 13px; color: #e2e8f0; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
     .func-table tbody tr:last-child td { border-bottom: none; }
     .func-table tbody tr:hover { background: rgba(255,255,255,0.02); }
@@ -302,7 +312,7 @@
       <div class="table-scroll">
         <table class="func-table">
           <thead>
-            <tr>
+            <tr id="func-thead-row">
               <th>Empresa</th>
               <th>Nome</th>
               <th>Cargo</th>
@@ -630,7 +640,119 @@
       document.getElementById('f-form-cnpj').innerHTML = '<option value="">Padrão da gestão</option>' + CNPJS.map(c => `<option value="${c.cnpj}">${esc(c.nome)} · ${c.mascara}</option>`).join('');
     }
 
+    // ── Lupa por coluna e ordenação pelo título (10/12/2026) ──
+    // valor = o que ordena (texto, data aaaa-mm-dd ou número); texto (opcional) = o que a lupa procura.
+    const COLUNAS_TABELA = [
+      { key: 'empresa', label: 'Empresa', tipo: 'texto', valor: r => r.empresa },
+      { key: 'nome', label: 'Nome', tipo: 'texto', valor: r => r.nome },
+      { key: 'cargo', label: 'Cargo', tipo: 'texto', valor: r => r.cargo },
+      { key: 'data_nascimento', label: 'D.N.', tipo: 'data', valor: r => r.data_nascimento },
+      { key: 'telefone', label: 'Telefone', tipo: 'texto', valor: r => r.telefone },
+      { key: 'cpf', label: 'CPF', tipo: 'texto', valor: r => r.cpf },
+      { key: 'endereco', label: 'Endereço', tipo: 'texto', valor: r => r.endereco },
+      { key: 'email', label: 'E-mail', tipo: 'texto', valor: r => r.email },
+      { key: 'data_admissao', label: 'Data de Admissão', tipo: 'data', valor: r => r.data_admissao },
+      { key: 'tempo', label: 'Tempo de Casa', tipo: 'numero', valor: r => r.data_admissao ? Date.now() - new Date(r.data_admissao + 'T00:00:00').getTime() : null, texto: r => r.data_admissao ? tempoDeCasa(r.data_admissao).label : '' },
+      { key: 'conekto', label: 'Conekto', tipo: 'texto', valor: r => r.conekto_status === 'ok' ? 'Enviado' : (r.conekto_status === 'erro' ? 'Erro' : 'Não enviado') },
+    ];
+    let FILTROS_COL = {};   // { chave da coluna: texto da lupa }
+    let ORDEM = null;       // { key, dir: 'desc' | 'asc' } ou null (ordem normal)
+
+    function normalizarBusca(s) {
+      return String(s == null ? '' : s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+    }
+    // Contém o que foi digitado (sem acento/maiúscula); com números, também compara só os dígitos (CPF, telefone, data).
+    function textoCombina(texto, busca) {
+      const b = normalizarBusca(busca);
+      if (!b) return true;
+      if (normalizarBusca(texto).includes(b)) return true;
+      const db = b.replace(/\D/g, '');
+      return db.length > 0 && String(texto == null ? '' : texto).replace(/\D/g, '').includes(db);
+    }
+    function textoDaColuna(col, r) {
+      if (col.texto) return col.texto(r);
+      const v = col.valor(r);
+      if (v == null || v === '') return '';
+      return col.tipo === 'data' ? fmtDate(v) : String(v);
+    }
+    function passaFiltrosColunas(r, filtros, colunas) {
+      return colunas.every(col => !filtros[col.key] || textoCombina(textoDaColuna(col, r), filtros[col.key]));
+    }
+    // Clique no título: decrescente -> crescente -> normal. Outra coluna começa de novo no decrescente.
+    function proximaOrdem(atual, key) {
+      if (!atual || atual.key !== key) return { key, dir: 'desc' };
+      if (atual.dir === 'desc') return { key, dir: 'asc' };
+      return null;
+    }
+    function ordenarLinhas(rows, ordem, colunas) {
+      const lista = rows.slice();
+      if (!ordem) return lista;
+      const col = colunas.find(c => c.key === ordem.key);
+      if (!col) return lista;
+      const sinal = ordem.dir === 'asc' ? 1 : -1;
+      const vazio = v => v == null || v === '';
+      return lista.sort((a, b) => {
+        const va = col.valor(a), vb = col.valor(b);
+        if (vazio(va) || vazio(vb)) return vazio(va) === vazio(vb) ? 0 : (vazio(va) ? 1 : -1);   // vazios sempre no fim
+        let c;
+        if (col.tipo === 'numero') c = va - vb;
+        else if (col.tipo === 'data') c = va < vb ? -1 : (va > vb ? 1 : 0);
+        else c = String(va).localeCompare(String(vb), 'pt-BR', { sensitivity: 'base', numeric: true });
+        return c * sinal;
+      });
+    }
+
+    const LUPA_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+    function montarCabecalho() {
+      document.getElementById('func-thead-row').innerHTML = COLUNAS_TABELA.map(c =>
+        `<th data-col="${c.key}" title="Clique para ordenar"><span class="th-cab"><span>${esc(c.label)}</span><span class="th-ord"></span>` +
+        `<button type="button" class="th-lupa" title="Filtrar só esta coluna" aria-label="Filtrar ${esc(c.label)}">${LUPA_ICON}</button></span>` +
+        `<input type="text" class="th-busca" placeholder="Filtrar ${esc(c.label.toLowerCase())}..." aria-label="Filtrar ${esc(c.label)}"></th>`
+      ).join('') + '<th style="width:130px">Ações</th>';
+      atualizarCabecalho();
+    }
+    function atualizarCabecalho() {
+      document.querySelectorAll('#func-thead-row th[data-col]').forEach(th => {
+        const k = th.dataset.col, ativo = ORDEM && ORDEM.key === k;
+        th.querySelector('.th-ord').textContent = ativo ? (ORDEM.dir === 'desc' ? '▼' : '▲') : '';
+        th.setAttribute('aria-sort', ativo ? (ORDEM.dir === 'desc' ? 'descending' : 'ascending') : 'none');
+        th.querySelector('.th-lupa').classList.toggle('on', !!(FILTROS_COL[k] && FILTROS_COL[k].trim()));
+      });
+    }
+    function abrirBuscaColuna(th, abrir) {
+      th.classList.toggle('busca-aberta', abrir);
+      if (abrir) th.querySelector('.th-busca').focus();
+    }
+    montarCabecalho();
+    const theadRow = document.getElementById('func-thead-row');
+    theadRow.addEventListener('click', e => {
+      const th = e.target.closest('th[data-col]'); if (!th) return;
+      if (e.target.closest('.th-busca')) return;
+      if (e.target.closest('.th-lupa')) { abrirBuscaColuna(th, !th.classList.contains('busca-aberta')); return; }
+      ORDEM = proximaOrdem(ORDEM, th.dataset.col);
+      atualizarCabecalho();
+      renderTable();
+    });
+    theadRow.addEventListener('input', e => {
+      const inp = e.target.closest('.th-busca'); if (!inp) return;
+      FILTROS_COL[inp.closest('th').dataset.col] = inp.value;
+      atualizarCabecalho();
+      renderTable();
+    });
+    theadRow.addEventListener('keydown', e => {
+      const inp = e.target.closest('.th-busca'); if (!inp || e.key !== 'Escape') return;
+      inp.value = ''; delete FILTROS_COL[inp.closest('th').dataset.col];
+      abrirBuscaColuna(inp.closest('th'), false);
+      atualizarCabecalho();
+      renderTable();
+    });
+    theadRow.addEventListener('focusout', e => {
+      const inp = e.target.closest('.th-busca');
+      if (inp && !inp.value.trim()) inp.closest('th').classList.remove('busca-aberta');
+    });
+
     function passesFilters(row) {
+      if (!passaFiltrosColunas(row, FILTROS_COL, COLUNAS_TABELA)) return false;
       const search = document.getElementById('f-search').value.trim().toLowerCase();
       const empresa = document.getElementById('f-empresa').value;
       const tempoBucket = document.getElementById('f-tempo').value;
@@ -661,7 +783,7 @@
 
     function renderTable() {
       const tbody = document.getElementById('func-tbody');
-      const filtered = allRows.filter(passesFilters);
+      const filtered = ordenarLinhas(allRows.filter(passesFilters), ORDEM, COLUNAS_TABELA);
       updateCharts(filtered);
 
       if (!allRows.length) {
@@ -751,7 +873,7 @@
 
     // ── Exportar XLSX ──
     function exportXLSX() {
-      const rows = allRows.filter(passesFilters);
+      const rows = ordenarLinhas(allRows.filter(passesFilters), ORDEM, COLUNAS_TABELA);
       if (!rows.length) { showToast('Nada para exportar com esses filtros.', 'red'); return; }
 
       const data = rows.map(r => ({
