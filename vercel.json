@@ -11,6 +11,8 @@
     { "source": "/funcionarios", "destination": "/funcionarios.html" },
     { "source": "/lancamentos", "destination": "/lancamentos.html" },
     { "source": "/calculadora-importacao", "destination": "/calculadora-importacao.html" },
+    { "source": "/calculadora-compras", "destination": "/calculadora-compras.html" },
+    { "source": "/compras", "destination": "/compras.html" },
     { "source": "/conselho", "destination": "/conselho.html" },
     { "source": "/orcamento", "destination": "/orcamento.html" },
     { "source": "/bi", "destination": "/bi.html" },

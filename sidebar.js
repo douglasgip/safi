@@ -21,6 +21,7 @@
     geronia: '<img src="/public/GerônIA.png" alt="GerônIA" style="width:18px;height:18px;border-radius:50%;object-fit:cover;flex-shrink:0">',
     mapasoc: SVG('<rect x="3" y="11" width="7" height="10" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 16h4M17 10v4"/>'),
     funcionarios: SVG('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+    calccompras: SVG('<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/>'),
     calcimport: SVG('<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><line x1="6" y1="11" x2="6" y2="11.01"/><line x1="18" y1="11" x2="18" y2="11.01"/>'),
     conselho: SVG('<rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>'),
     reunioes: SVG('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
@@ -48,6 +49,7 @@
     dre: { label: 'DRE', href: '/dre', can: function (p) { return p.is_admin || p.can_dre !== false; } },
     cascata: { label: 'Cascata de Lucratividade', href: '/cascata', sub: true, can: function (p) { return p.is_admin || p.can_dre !== false; } },
     lancamentos: { label: 'Lançamentos', href: '/lancamentos', sub: true, can: function (p) { return p.is_admin || p.can_lancamentos === true; } },
+    calccompras: { label: 'Calculadora de Compras', href: '/calculadora-compras', can: function (p) { return p.is_admin || p.can_calc_compras === true; } },
     calcimport: { label: 'Calculadora de Importação', href: '/calculadora-importacao', can: function (p) { return p.is_admin || p.can_calc_importacao === true; } },
     funcionarios: { label: 'Funcionários', href: '/funcionarios', can: function (p) { return p.is_admin || p.can_funcionarios === true; } },
     mapasoc: { label: 'Mapa Societário', href: '/mapa-societario', can: function (p) { return p.is_admin || p.can_mapa_societario === true; } }
@@ -59,7 +61,7 @@
     { id: 'conselho', label: 'Conselho', items: ['conselho', 'reunioes'] },
     { id: 'financeiro', label: 'Financeiro', items: ['dre', 'bi', 'orcamento', 'tesouraria', 'otb'] },
     { id: 'contabil', label: 'Contábil', items: ['resumo'] },
-    { id: 'compras', label: 'Compras', items: ['calcimport'] },
+    { id: 'compras', label: 'Compras', items: ['calccompras', 'calcimport'] },
     { id: 'pessoal', label: 'Pessoal', items: ['funcionarios'] },
     { id: 'gestao', label: 'Gestão', items: ['mapasoc'] }
   ];
@@ -67,7 +69,7 @@
   var PATH_TO_KEY = {
     '/': 'home', '/resumocontabil': 'resumo', '/dre': 'dre', '/lancamentos': 'lancamentos',
     '/geronia': 'geronia', '/mapa-societario': 'mapasoc', '/funcionarios': 'funcionarios',
-    '/conselho': 'conselho', '/reunioes': 'reunioes', '/orcamento': 'orcamento', '/bi': 'bi', '/calculadora-importacao': 'calcimport',
+    '/conselho': 'conselho', '/reunioes': 'reunioes', '/orcamento': 'orcamento', '/bi': 'bi', '/calculadora-importacao': 'calcimport', '/calculadora-compras': 'calccompras',
     '/tesouraria': 'tesouraria', '/cascata': 'cascata', '/fluxo-otb': 'otb'
   };
 

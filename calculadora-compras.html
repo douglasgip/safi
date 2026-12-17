@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAFI | Calculadora de Compras</title>
+  <link rel="icon" type="image/png" href="/public/favicon.png">
+  <link rel="apple-touch-icon" href="/public/favicon.png">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#080b14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SAFI">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/user-menu.js"></script>
+  <script src="/sidebar.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font-family: 'Inter', sans-serif; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #080b14; color: #f1f5f9; }
+    .bg { position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse at 20% 50%, #043330 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, #0d3058 0%, transparent 55%), linear-gradient(135deg, #080b14 0%, #0d1022 50%, #080b14 100%); }
+    .grid-overlay { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px); background-size: 48px 48px; }
+
+    .dc-sidebar-backdrop { display: none; position: fixed; inset: 0; z-index: 990; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px); }
+    .dc-sidebar-backdrop.open { display: block; }
+    .dc-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; z-index: 991; background: rgba(8,11,20,0.98); border-right: 1px solid rgba(255,255,255,0.09); overflow-y: auto; transform: translateX(-100%); transition: transform 0.28s cubic-bezier(.16,1,.3,1); display: flex; flex-direction: column; }
+    .dc-sidebar.open { transform: translateX(0); }
+    .dc-sidebar-nav-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 20px; background: transparent; border: none; border-radius: 10px; cursor: pointer; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: #94a3b8; text-align: left; text-decoration: none; }
+    .dc-sidebar-nav-btn:hover, .dc-sidebar-nav-btn.active { background: rgba(45,212,191,0.12); color: #5eead4; }
+    .dc-sidebar-group-row { display: flex; align-items: center; gap: 2px; }
+    .dc-sidebar-submenu { display: flex; flex-direction: column; }
+    .dc-sidebar-sub-btn { padding-left: 44px !important; }
+    .dc-sidebar-chevron { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-right: 4px; background: transparent; border: none; border-radius: 8px; cursor: pointer; color: #64748b; flex-shrink: 0; }
+    .dc-sidebar-chevron:hover { background: rgba(255,255,255,0.08); color: #f1f5f9; }
+    .dc-sidebar-chevron.collapsed svg { transform: rotate(-90deg); }
+    .dc-sidebar-submenu.collapsed { display: none; }
+
+    .header { position: relative; z-index: 100; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 20px; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(8,11,20,0.85); backdrop-filter: blur(20px); }
+    .header-brand { display: flex; align-items: center; gap: 14px; }
+    .header-logo-full { height: 30px; width: auto; object-fit: contain; }
+    #cc-hamburger { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; cursor: pointer; color: #94a3b8; flex-shrink: 0; }
+    #cc-hamburger:hover { background: rgba(255,255,255,0.1); color: #f1f5f9; }
+    .header-sub { font-size: 10px; font-weight: 600; color: #475569; letter-spacing: 2px; text-transform: uppercase; }
+
+    .main { position: relative; z-index: 10; flex: 1; padding: 24px; overflow-y: auto; }
+    .inner { max-width: 760px; margin: 0 auto; }
+    .toolbar h1 { font-size: 19px; font-weight: 800; color: #f8fafc; letter-spacing: -0.3px; }
+    .toolbar-sub { font-size: 12.5px; color: #64748b; margin-top: 3px; line-height: 1.5; }
+    .toolbar { margin-bottom: 18px; }
+
+    .panel { background: rgba(15,23,42,0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; backdrop-filter: blur(16px); padding: 20px; margin-bottom: 18px; }
+    .panel-head { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #5eead4; margin-bottom: 6px; }
+    .panel-sub { font-size: 12px; color: #64748b; margin-bottom: 16px; line-height: 1.5; }
+
+    .link-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .link-box { flex: 1; min-width: 220px; padding: 11px 13px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; font-size: 13px; color: #e2e8f0; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 16px; border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
+    .btn-primary { background: linear-gradient(135deg, #5eead4 0%, #2dd4bf 55%, #0d9488 100%); border: none; color: #042f2a; box-shadow: 0 4px 0 #115e59; }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-ghost { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #94a3b8; }
+    .btn-ghost:hover { background: rgba(255,255,255,0.09); color: #f1f5f9; }
+
+    .loja { display: grid; grid-template-columns: 1.1fr 118px 118px 1.7fr; gap: 14px; align-items: end; padding: 16px 0; border-top: 1px solid rgba(255,255,255,0.06); }
+    .loja:first-of-type { border-top: none; }
+    .loja > div:first-child { align-self: center; }
+    .campo-t { font-size: 10px; font-weight: 700; letter-spacing: .3px; color: #94a3b8; margin-bottom: 5px; }
+    .loja-nome { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+    .loja-quem { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+    .pct-wrap { display: flex; align-items: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 0 12px; }
+    .pct-wrap:focus-within { border-color: #2dd4bf; }
+    .pct-wrap.mudou { border-color: #fbbf24; }
+    .pct-wrap input { width: 100%; min-width: 0; padding: 11px 0; background: transparent; border: none; color: #f1f5f9; font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 700; outline: none; text-align: right; font-variant-numeric: tabular-nums; }
+    .pct-wrap span { color: #64748b; font-weight: 700; margin-left: 4px; }
+    .exemplo { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+    .exemplo b { color: #5eead4; font-variant-numeric: tabular-nums; }
+    .exemplo .conta { font-size: 13px; font-weight: 700; color: #f1f5f9; }
+    .exemplo.erro { color: #f87171; }
+
+    .acoes { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+    .msg { font-size: 12px; color: #64748b; margin-top: 10px; text-align: right; min-height: 16px; }
+    .msg.ok { color: #34d399; } .msg.erro { color: #f87171; }
+
+    #cc-loading { flex: 1; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px; }
+
+    @media (max-width: 640px) {
+      .header { padding: 0 14px; } .header-logo-full { height: 24px; }
+      .main { padding: 14px; } .panel { padding: 16px; }
+      .loja { grid-template-columns: 1fr 1fr; }
+      .loja > div:first-child, .exemplo { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="grid-overlay"></div>
+
+  <div class="dc-sidebar-backdrop" id="cc-sidebar-backdrop"></div>
+  <aside class="dc-sidebar" id="cc-sidebar"></aside>
+
+  <header class="header">
+    <div class="header-brand">
+      <button id="cc-hamburger" aria-label="Menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <a href="/" style="display:flex;align-items:center;text-decoration:none">
+        <img src="/public/logo cheia.png" alt="SAFI" class="header-logo-full">
+      </a>
+      <div class="header-sub">Calculadora de Compras</div>
+    </div>
+    <div id="cc-nav-user-info" style="display:none"></div>
+  </header>
+
+  <div id="cc-loading">Carregando…</div>
+
+  <main class="main" id="cc-main" style="display:none">
+    <div class="inner">
+      <div class="toolbar">
+        <h1>Calculadora de Compras</h1>
+        <div class="toolbar-sub">As compradoras usam a calculadora pelo celular, sem login. Aqui você define, para cada loja, quanto do preço de venda paga os <b>gastos operacionais</b> e quanto deve sobrar de <b>resultado</b>. A soma dos dois é a margem: <b>preço de venda = custo ÷ (1 − margem)</b>.</div>
+      </div>
+
+      <div class="panel" id="painel-link">
+        <div class="panel-head">Link das compradoras</div>
+        <div class="panel-sub">Mande este link para as compradoras. Abre direto, sem senha, e mostra só a calculadora.</div>
+        <div class="link-row">
+          <div class="link-box" id="link-publico"></div>
+          <button type="button" class="btn btn-ghost" id="btn-copiar-link">Copiar link</button>
+          <a class="btn btn-ghost" id="btn-abrir-link" target="_blank" rel="noopener">Abrir</a>
+        </div>
+      </div>
+
+      <div class="panel" id="painel-margens">
+        <div class="panel-head">Base do cálculo por loja</div>
+        <div class="panel-sub">Percentuais sobre o preço de venda. O que você salvar aqui vale na hora para quem abrir a calculadora; as compradoras não veem essa divisão, só a margem.</div>
+        <div id="lojas"></div>
+        <div class="acoes">
+          <button type="button" class="btn btn-ghost" id="btn-desfazer">Desfazer</button>
+          <button type="button" class="btn btn-primary" id="btn-salvar" disabled>Salvar</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const SUPABASE_URL  = 'https://ujsoqyhkebasszwtexmp.supabase.co';
+    const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqc29xeWhrZWJhc3N6d3RleG1wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY0MzQwNDMsImV4cCI6MjEwMjAxMDA0M30.Pad05NiXhnDnOSdGLUnn_HYnKbrD19_hE6eeM9hln6c';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+    const g = id => document.getElementById(id);
+    const NOMES = { Exposicao: 'Exposição Paulista', ViaCloset: 'Via Closet', Ecommerce: 'E-commerce' };
+    const EXEMPLO_CUSTO = 100;
+
+    SafiSidebar.mount('cc', { active: 'calccompras', accent: { g1: '#5eead4', g2: '#0d9488', text: '#042f2a', adminRgb: '45,212,191', adminFg: '#5eead4' } });
+    wireSidebarToggle('cc');
+
+    // Lê um percentual digitado ("25", "25,5", "25.5"), de 0% a 95%.
+    function lerPct(texto) {
+      const s = String(texto == null ? '' : texto).trim().replace('%', '').replace(',', '.').trim();
+      if (!/^\d+(\.\d+)?$/.test(s)) return null;
+      const n = Math.round(Number(s) * 100) / 100;
+      return n <= 95 ? n : null;
+    }
+
+    // Regra do Fabiano (14/12/2026): dos 45% de margem, 25% pagam os gastos operacionais e 20% são o resultado.
+    // A soma precisa ficar entre 1% e 95%: 0% venderia a preço de custo e 100% dividiria por zero.
+    function baseDaLoja(gastosTxt, resultadoTxt) {
+      const gastos = lerPct(gastosTxt), resultado = lerPct(resultadoTxt);
+      if (gastos == null || resultado == null) return null;
+      const margem = Math.round((gastos + resultado) * 100) / 100;
+      return margem >= 1 && margem <= 95 ? { gastos, resultado, margem } : null;
+    }
+
+    function vendaPorCusto(custo, margem) {
+      if (!(custo > 0) || !(margem > 0 && margem < 100)) return null;
+      return Math.round((custo / (1 - margem / 100)) * 100) / 100;
+    }
+
+    // Para onde vai o preço de venda: custo, gastos e o que sobra (as três partes somam o preço).
+    function divisaoDoPreco(custo, base) {
+      const venda = vendaPorCusto(custo, base.margem);
+      if (venda == null) return null;
+      const gastos = Math.round(venda * base.gastos) / 100;
+      return { venda, custo, gastos, resultado: Math.round((venda - custo - gastos) * 100) / 100 };
+    }
+
+    // Só as lojas com percentual diferente do salvo entram no salvamento.
+    function basesAlteradas(salvas, digitadas) {
+      const out = [];
+      Object.keys(digitadas).forEach(op => {
+        const b = baseDaLoja(digitadas[op].gastos, digitadas[op].resultado), s = salvas[op] || {};
+        if (b && (b.gastos !== Number(s.gastos) || b.resultado !== Number(s.resultado))) out.push({ operacao: op, gastos: b.gastos, resultado: b.resultado });
+      });
+      return out;
+    }
+
+    function fmtBRL(v) { return 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function fmtNum(v) { return String(+(+v).toFixed(2)).replace('.', ','); }
+    function fmtQuando(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    let linhas = [], salvas = {};
+
+    function campo(l, chave, rotulo) {
+      return '<label><div class="campo-t">' + rotulo + '</div><div class="pct-wrap"><input type="text" inputmode="decimal" data-campo="' + chave + '" value="' + fmtNum(l[chave]) +
+        '" aria-label="' + rotulo + ' - ' + esc(NOMES[l.operacao] || l.operacao) + '"><span>%</span></div></label>';
+    }
+
+    function render() {
+      g('lojas').innerHTML = linhas.map(l =>
+        '<div class="loja" data-op="' + esc(l.operacao) + '">' +
+          '<div><div class="loja-nome">' + esc(NOMES[l.operacao] || l.operacao) + '</div>' +
+          '<div class="loja-quem">' + (l.updated_por ? 'Alterada por ' + esc(l.updated_por) + ' em ' + fmtQuando(l.updated_at) : '') + '</div></div>' +
+          campo(l, 'gastos', 'Gastos operacionais') + campo(l, 'resultado', 'Resultado') +
+          '<div class="exemplo"></div>' +
+        '</div>').join('');
+      g('lojas').querySelectorAll('input').forEach(i => i.addEventListener('input', atualizar));
+      atualizar();
+    }
+
+    function digitadas() {
+      const out = {};
+      g('lojas').querySelectorAll('.loja').forEach(el => { const v = c => el.querySelector('[data-campo="' + c + '"]').value; out[el.dataset.op] = { gastos: v('gastos'), resultado: v('resultado') }; });
+      return out;
+    }
+
+    function atualizar() {
+      let invalido = false;
+      const dig = digitadas();
+      g('lojas').querySelectorAll('.loja').forEach(el => {
+        const op = el.dataset.op, b = baseDaLoja(dig[op].gastos, dig[op].resultado);
+        const ex = el.querySelector('.exemplo');
+        el.querySelectorAll('input').forEach(i => { const n = lerPct(i.value); i.parentNode.classList.toggle('mudou', n != null && n !== Number(salvas[op][i.dataset.campo])); });
+        if (!b) { invalido = true; ex.className = 'exemplo erro'; ex.textContent = 'Confira os percentuais: a soma tem que ficar entre 1% e 95%.'; return; }
+        const d = divisaoDoPreco(EXEMPLO_CUSTO, b);
+        ex.className = 'exemplo';
+        ex.innerHTML = '<div class="conta">Margem ' + fmtNum(b.margem) + '% &middot; custo ÷ ' + String(Math.round(10000 - b.margem * 100) / 10000).replace('.', ',') + '</div>' +
+          'Custo ' + fmtBRL(d.custo) + ' &rarr; venda <b>' + fmtBRL(d.venda) + '</b><br>' + fmtBRL(d.gastos) + ' de gastos e ' + fmtBRL(d.resultado) + ' de resultado';
+      });
+      const mud = basesAlteradas(salvas, dig);
+      g('btn-salvar').disabled = invalido || !mud.length;
+      g('btn-salvar').textContent = mud.length ? 'Salvar (' + mud.length + ')' : 'Salvar';
+    }
+
+    async function carregar() {
+      const { data, error } = await sb.from('calc_compras_margens').select('operacao, gastos, resultado, margem, updated_at, updated_por').order('ordem');
+      if (error) { g('msg').className = 'msg erro'; g('msg').textContent = 'Não carregou as margens: ' + error.message; return; }
+      linhas = data || [];
+      salvas = {}; linhas.forEach(l => { salvas[l.operacao] = { gastos: Number(l.gastos), resultado: Number(l.resultado) }; });
+      render();
+    }
+
+    g('btn-desfazer').addEventListener('click', () => { render(); g('msg').textContent = ''; });
+    g('btn-salvar').addEventListener('click', async () => {
+      const mud = basesAlteradas(salvas, digitadas());
+      if (!mud.length) return;
+      g('btn-salvar').disabled = true; g('msg').className = 'msg'; g('msg').textContent = 'Salvando…';
+      for (const m of mud) {
+        const { error } = await sb.from('calc_compras_margens').update({ gastos: m.gastos, resultado: m.resultado }).eq('operacao', m.operacao);
+        if (error) { g('msg').className = 'msg erro'; g('msg').textContent = 'Não salvou ' + (NOMES[m.operacao] || m.operacao) + ': ' + error.message; await carregar(); return; }
+      }
+      await carregar();
+      g('msg').className = 'msg ok'; g('msg').textContent = 'Salvo. A calculadora das compradoras já usa a base nova.';
+    });
+
+    const LINK = location.origin + '/compras';
+    g('link-publico').textContent = LINK;
+    g('btn-abrir-link').href = '/compras';
+    g('btn-copiar-link').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(LINK); g('btn-copiar-link').textContent = 'Copiado'; }
+      catch (e) { g('btn-copiar-link').textContent = 'Não copiou'; }
+      setTimeout(() => { g('btn-copiar-link').textContent = 'Copiar link'; }, 1500);
+    });
+
+    async function init() {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return window.location.replace('/login');
+      const { data: profRows } = await sb.from('user_profiles').select('*').eq('id', data.session.user.id).limit(1);
+      const prof = (profRows && profRows[0]) || null;
+      if (!prof || !(prof.is_admin || prof.can_calc_compras === true)) return window.location.replace('/');
+      SafiSidebar.apply('cc', prof, { email: data.session.user.email, sb });
+      g('cc-loading').style.display = 'none';
+      g('cc-main').style.display = 'block';
+      carregar();
+    }
+
+    init();
+  </script>
+</body>
+</html>

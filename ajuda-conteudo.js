@@ -128,6 +128,25 @@ window.SAFI_AJUDA = { telas: {
     ],
   },
 
+  calccompras: {
+    titulo: 'Calculadora de Compras', versao: 1,
+    resumo: 'Aqui você define a <b>base do cálculo</b> de cada loja que a calculadora das compradoras usa: gastos operacionais + resultado = margem. Elas abrem a calculadora pelo celular, <b>sem login</b>, no link desta tela: digitam o custo e veem o preço de venda, ou digitam o preço desejado e veem o custo máximo.',
+    passos: [
+      { sel: '#painel-link', t: 'Link das compradoras', d: '<b>Copiar link</b> e mande para elas (WhatsApp). <b>Abrir</b> mostra a calculadora como elas veem.' },
+      { sel: '#painel-margens', t: 'Base por loja', d: 'Mude os <b>gastos operacionais</b> e o <b>resultado</b> desejado. Ao lado aparece a margem somada e um exemplo com custo de R$ 100,00.' },
+      { sel: '#btn-salvar', t: 'Salvar', d: 'Grava só as lojas que mudaram (o número aparece no botão). Vale na hora para quem abrir a calculadora.' },
+    ],
+    dicas: [
+      'A conta é <b>preço de venda = custo ÷ (1 − margem)</b>. Com 25% de gastos + 20% de resultado = 45%: custo ÷ 0,55.',
+      'O preço sai com os <b>centavos exatos</b>, sem arredondar para ,90.',
+      'Embaixo do nome da loja aparece <b>quem alterou</b> a margem pela última vez e quando.',
+    ],
+    naoFaz: [
+      'Não desconta nada à parte: tudo o que o preço precisa pagar já está nos dois percentuais.',
+      'As compradoras <b>não conseguem</b> mudar a base nem veem a divisão entre gastos e resultado; só quem tem a permissão "Calculadora de Compras — alterar margens" no Admin.',
+    ],
+  },
+
   calcimport: {
     titulo: 'Calculadora de Importação', versao: 1,
     resumo: 'A calculadora estima o <b>custo real de desembarque</b> (landed cost) de um produto ou container importado — somando frete, seguro, impostos (II, IPI, PIS, COFINS, ICMS) e despesas do processo — para você decidir, antes de comprar, se vale a pena.',
