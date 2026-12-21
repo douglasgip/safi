@@ -46,3 +46,20 @@ test('17:25: o resumo do Gerôn mostra o e-commerce de HOJE (não o da rotina da
   assert.match(g, /open\(gefinance_robo\.ULTIMO, 'w'/);
   assert.match(g, /'quando': hoje\.isoformat\(\)/);
 });
+
+test('17:25: com a tela bloqueada NÃO manda a meta no grupo e avisa o Douglas no "Douglas Pessoal"', () => {
+  // 19 e 20/12 (pedido do Douglas em 21/12): PC bloqueado no fim de semana; a mensagem saiu no grupo só com o GIP
+  // andando e as lojas paradas, e todo mundo veio cobrar.
+  const py = ler('scripts/parcial_do_dia.py');
+  const m = fn(py, 'main');
+  const i = s => m.indexOf(s);
+  assert.ok(i('base.tela_bloqueada()') > -1 && i('base.tela_bloqueada()') < i('pedir_lojas_hoje('), 'confere a tela antes de chamar as lojas');
+  assert.match(m, /if base\.tela_bloqueada\(\):\s+return bloqueada_sem_mensagem\(\)/);
+  assert.match(m, /elif base\.tela_bloqueada\(\):\s+return bloqueada_sem_mensagem\(\)/, 'se bloquear durante a espera, também não manda');
+  const b = fn(py, 'bloqueada_sem_mensagem');
+  assert.match(b, /whatsapp_robo\.aviso_pessoal\(/);
+  assert.doesNotMatch(b, /whatsapp_robo\.rodar\(/);
+  const w = fn(ler('scripts/whatsapp_robo.py'), 'aviso_pessoal');
+  assert.match(w, /abrir_grupo\(page, AVISOS\)/);
+  assert.doesNotMatch(w, /GRUPO\b(?!_)/, 'o aviso nunca vai para o grupo dos colaboradores');
+});

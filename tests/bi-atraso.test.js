@@ -3,7 +3,7 @@
 // - faixa SEMPRE visível no topo do BI: "Exposição até 26/11 · Via Closet até 26/11 · E-commerce até 26/11";
 //   a operação atrasada fica âmbar (1 dia) ou vermelha (2 dias ou mais);
 // - todo mundo com acesso ao BI vê até que dia vai cada operação; o admin vê também o motivo e o que fazer;
-// - às 10h, se algo atrasou, o robô manda WhatsApp para o "Meu numero" do Douglas (nunca para o grupo).
+// - às 10h, se algo atrasou, o robô manda WhatsApp para o "Douglas Pessoal" (era "Meu numero" até 21/12; nunca para o grupo).
 // "Até que dia" = o último dia que o robô CONFERIU (com ou sem venda: domingo/feriado a loja não vende e isso
 // não é atraso). O robô informa isso ao SAFI (bi-importar, campo "situacao") e o SAFI guarda em bi_atualizacao.
 const test = require('node:test');
@@ -59,12 +59,24 @@ test('robô: informa ao SAFI até que dia conferiu cada loja e o e-commerce, ou 
   assert.match(fn('gefinance_do_dia'), /informar_situacao\(cfg, \{'GIP': \{'erro'/);
 });
 
-test('alerta das 10h: WhatsApp só para o "Meu numero", com a mesma regra de atraso do BI', () => {
+test('alerta das 10h: WhatsApp só para o "Douglas Pessoal", com a mesma regra de atraso do BI', () => {
+  // 21/12: saiu do "Meu numero" (conversa com ele mesmo não toca notificação) para o "Douglas Pessoal"
   const py = ler('scripts/whatsapp_robo.py');
   const fn = nome => py.match(new RegExp('def ' + nome + '\\([\\s\\S]*?\\r?\\n\\r?\\n\\r?\\n'))[0];
   assert.match(fn('atraso_bi'), /hora >= 9/);
+  assert.match(py, /AVISOS = 'Douglas Pessoal'/);
   const a = fn('alerta_bi');
-  assert.match(a, /GRUPO_TESTE/);
+  assert.match(a, /abrir_grupo\(page, AVISOS\)/);
   assert.doesNotMatch(a, /abrir_grupo\(page\)|abrir_grupo\(page, GRUPO\)/, 'nunca no grupo dos colaboradores');
   assert.match(py, /modo == 'alerta-bi'/);
+});
+
+test('alerta das 10h: loja atrasada com a tela bloqueada diz o motivo (a tela), não "PC desligado"', () => {
+  // 19 e 20/12: o PC ficou ligado e bloqueado o fim de semana; as lojas pararam e o alerta dizia "PC desligado?"
+  const py = ler('scripts/whatsapp_robo.py');
+  const fn = nome => py.match(new RegExp('def ' + nome + '\\([\\s\\S]*?\\r?\\n\\r?\\n\\r?\\n'))[0];
+  const t = fn('texto_alerta_bi');
+  assert.match(t, /def texto_alerta_bi\(regs, agora, bloqueada=False\):/);
+  assert.match(t, /if bloqueada and op != 'GIP':[\s\S]*?tela do computador está bloqueada/);
+  assert.match(fn('rodar'), /texto_alerta_bi\(situacao_bi\([^)]*\)\), datetime\.now\(\), bloqueada=base\.tela_bloqueada\(\)\)/);
 });

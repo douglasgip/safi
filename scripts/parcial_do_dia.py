@@ -73,6 +73,23 @@ def esperar_lojas(limite=LIMITE_LOJAS):
     return False
 
 
+TEXTO_BLOQUEADA = ('SAFI · Meta de peças\n\n'
+                   'A tela do computador está bloqueada, então as vendas das lojas de hoje não atualizaram.\n'
+                   'Por isso a mensagem da meta NÃO foi para o grupo Informativo Colaboradores hoje.\n\n'
+                   'Desbloqueie o computador para as lojas atualizarem.')
+
+
+def bloqueada_sem_mensagem():
+    """21/12 (pedido do Douglas): com a tela bloqueada as lojas não atualizam. Aí NÃO manda a meta no grupo
+    (sairia só com o GIP andando) e avisa o Douglas no "Douglas Pessoal"."""
+    base.log('17:25: tela bloqueada; não mando a mensagem no grupo, aviso o Douglas')
+    try:
+        whatsapp_robo.aviso_pessoal(TEXTO_BLOQUEADA)
+    except Exception as e:
+        base.log('17:25: não consegui mandar o aviso (%s)' % e)
+    return 0
+
+
 def main():
     cfg = base.carregar_config()
     hoje, inicio, fim = periodo_meta()
@@ -85,10 +102,15 @@ def main():
             base.log('17:25: e-commerce de hoje:', gefinance_hoje(cfg, hoje), 'peças')
         except Exception as e:
             base.log('17:25: não consegui o e-commerce de hoje (%s); sigo' % e)
+    if base.tela_bloqueada():
+        return bloqueada_sem_mensagem()
+    if hoje <= fim:
         try:
             pedir_lojas_hoje(hoje)
             if esperar_lojas():
                 base.log('17:25: lojas de hoje atualizadas')
+            elif base.tela_bloqueada():
+                return bloqueada_sem_mensagem()
             else:
                 base.log('17:25: as lojas não terminaram em %d min; mando a mensagem com o que já tem' % (LIMITE_LOJAS // 60))
         except Exception as e:

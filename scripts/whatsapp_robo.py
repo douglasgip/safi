@@ -14,7 +14,7 @@ Uso:
   python whatsapp_robo.py ensaio    -> escondido, digita a mensagem no grupo mas NÃO envia (apaga em seguida)
   python whatsapp_robo.py agora     -> manda já, fora do horário (ex.: lembrou depois). Ainda só uma vez por dia.
   python whatsapp_robo.py teste     -> manda de verdade, mas só na conversa "Meu numero (você)" (não conta como o dia)
-  python whatsapp_robo.py alerta-bi -> (10h) se o BI tiver operação atrasada, avisa no "Meu numero" do Douglas
+  python whatsapp_robo.py alerta-bi -> (10h) se o BI tiver operação atrasada, avisa no "Douglas Pessoal"
 """
 import base64
 import json
@@ -29,6 +29,7 @@ import seta_robo as base  # noqa: E402  (log e a pasta do robô são os mesmos)
 
 GRUPO = 'Informativo Colaboradores'
 GRUPO_TESTE = 'Meu numero'  # conversa do Douglas com ele mesmo, para testar envios de verdade
+AVISOS = 'Douglas Pessoal'  # 21/12: avisos do robô para o Douglas (no "Meu numero" não toca notificação)
 URL_META = 'https://topfinds.com.br/meta'
 URL_WHATSAPP = 'https://web.whatsapp.com/'
 PERFIL = os.path.join(base.PASTA, 'whatsapp-perfil')
@@ -232,7 +233,7 @@ def situacao_bi(cfg):
         return json.loads(r.read().decode('utf-8')).get('situacao') or []
 
 
-def texto_alerta_bi(regs, agora):
+def texto_alerta_bi(regs, agora, bloqueada=False):
     """Mensagem do alerta, ou '' se tudo estiver em dia."""
     linhas, atrasou = [], False
     for op in ('Exposicao', 'ViaCloset', 'GIP'):
@@ -246,7 +247,10 @@ def texto_alerta_bi(regs, agora):
         else:
             atrasou = True
             t = '%s: até %s, %d dia%s de atraso.' % (nome, r['conferido_ate'][8:10] + '/' + r['conferido_ate'][5:7], a, '' if a == 1 else 's')
-            if r.get('ultimo_erro'):
+            if bloqueada and op != 'GIP':
+                # 19-20/12: PC ligado e bloqueado no fim de semana; o robô das lojas precisa da tela
+                t += ' Motivo: a tela do computador está bloqueada (desbloqueie para as lojas atualizarem).'
+            elif r.get('ultimo_erro'):
                 t += ' Motivo: %s.' % r['ultimo_erro']
             else:
                 t += ' O robô não rodou (PC desligado?).'
@@ -257,28 +261,47 @@ def texto_alerta_bi(regs, agora):
 
 
 def alerta_bi(ctx, texto):
-    """Manda o alerta só para a conversa do Douglas com ele mesmo (GRUPO_TESTE), nunca para o grupo."""
+    """Manda o alerta só para a conversa "Douglas Pessoal" (AVISOS), nunca para o grupo."""
     page = abrir_whatsapp(ctx)
-    abrir_grupo(page, GRUPO_TESTE)
+    abrir_grupo(page, AVISOS)
     antes = escrever_no_grupo(page, texto)
     confirmar_envio(page, texto, antes)
-    base.log('WhatsApp: alerta de BI atrasado enviado no', GRUPO_TESTE)
+    base.log('WhatsApp: alerta de BI atrasado enviado no', AVISOS)
+
+
+def abrir_contexto(p, visivel=False):
+    os.makedirs(PERFIL, exist_ok=True)
+    return p.chromium.launch_persistent_context(
+        PERFIL, channel='msedge', headless=not visivel, viewport={'width': 1280, 'height': 860},
+        locale='pt-BR', timezone_id='America/Sao_Paulo', user_agent=None if visivel else AGENTE)
+
+
+def aviso_pessoal(texto):
+    """Manda um aviso do robô só para a conversa "Douglas Pessoal" (AVISOS), nunca para o grupo dos colaboradores."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        ctx = abrir_contexto(p)
+        try:
+            page = abrir_whatsapp(ctx)
+            abrir_grupo(page, AVISOS)
+            antes = escrever_no_grupo(page, texto)
+            confirmar_envio(page, texto, antes)
+            base.log('WhatsApp: aviso enviado no', AVISOS)
+        finally:
+            ctx.close()
 
 
 def rodar(modo=''):
     from playwright.sync_api import sync_playwright
     texto_alerta = ''
     if modo == 'alerta-bi':
-        texto_alerta = texto_alerta_bi(situacao_bi(base.carregar_config()), datetime.now())
+        texto_alerta = texto_alerta_bi(situacao_bi(base.carregar_config()), datetime.now(), bloqueada=base.tela_bloqueada())
         if not texto_alerta:
             base.log('WhatsApp: BI em dia, sem alerta')
             return
     visivel = modo == 'entrar'  # o ensaio roda escondido, igual ao envio de todo dia
-    os.makedirs(PERFIL, exist_ok=True)
     with sync_playwright() as p:
-        ctx = p.chromium.launch_persistent_context(
-            PERFIL, channel='msedge', headless=not visivel, viewport={'width': 1280, 'height': 860},
-            locale='pt-BR', timezone_id='America/Sao_Paulo', user_agent=None if visivel else AGENTE)
+        ctx = abrir_contexto(p, visivel)
         try:
             if modo == 'alerta-bi':
                 return alerta_bi(ctx, texto_alerta)
