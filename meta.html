@@ -266,8 +266,22 @@
       else if (P < 0.75) frase = 'Passamos da metade! A motinha está cada vez mais perto.';
       else if (P < 0.90) frase = 'Reta final à vista. Não dá para tirar o pé agora!';
       else frase = 'Falta muito pouco! Último gás, time!';
-      const ops = M.ops.map(o => pc(o.meta ? o.feito / o.meta : 0) + ' ' + (NOMES[o.operacao] || o.operacao)).join('\n');
-      return 'Progresso da meta do patinete e da motinha\n*' + pc(P) + ' Total*\n' + frase + '\n\n' + ops +
+      // 21/12 (pedido do Douglas): durante a meta, cada operação mostra quanto falta para o patinete e o fim da
+      // mensagem chama, de leve, só quem ainda não bateu.
+      const andando = M.estado === 'andamento';
+      const q = o => (o.meta ? o.feito / o.meta : 0);
+      const nome = o => NOMES[o.operacao] || o.operacao;
+      const ops = M.ops.map(o => pc(q(o)) + ' ' + nome(o) + (!andando ? '' : q(o) >= 1 ? ' · patinete garantido'
+        : ' · faltam ' + Math.round(o.meta - o.feito).toLocaleString('pt-BR') + ' peças para o patinete')).join('\n');
+      let chamada = '';
+      if (andando) {
+        const faltam = M.ops.filter(o => q(o) < 1).map(nome);
+        const dias = parseInt(M.diasTexto, 10);
+        const quem = faltam.length > 1 ? faltam.slice(0, -1).join(', ') + ' e ' + faltam[faltam.length - 1] : faltam[0];
+        chamada = '\n\n' + (!faltam.length ? 'Todas as operações bateram a meta. Parabéns, time!'
+          : quem + (dias === 1 ? ', é o último dia.' : ', ainda temos ' + dias + ' dias.') + ' Cada venda deixa o patinete mais perto!');
+      }
+      return 'Progresso da meta do patinete e da motinha\n*' + pc(P) + ' Total*\n' + frase + '\n\n' + ops + chamada +
         '\n\nAcompanhe ao vivo! \u{1F447}\nhttps://topfinds.com.br/meta';
     }
 

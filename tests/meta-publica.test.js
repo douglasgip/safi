@@ -94,7 +94,9 @@ const comTotal = (fE, fV, fG, hoje = '2026-12-19') => resumoMeta(dez(hoje, '2026
 test('meta: mensagem do WhatsApp com total, frase do momento, cada operação e o link', () => {
   const m = mensagemWhatsApp(comTotal(32400, 5100, 81600));   // 88% total; 68% / 64% / 102%
   assert.strictEqual(m, 'Progresso da meta do patinete e da motinha\n*88% Total*\nReta final à vista. Não dá para tirar o pé agora!\n\n' +
-    '68% Exposição\n64% Via\n102% GIP\n\nAcompanhe ao vivo! \u{1F447}\nhttps://topfinds.com.br/meta');
+    '68% Exposição · faltam 15.600 peças para o patinete\n64% Via · faltam 2.900 peças para o patinete\n102% GIP · patinete garantido\n\n' +
+    'Exposição e Via, ainda temos 13 dias. Cada venda deixa o patinete mais perto!\n\n' +
+    'Acompanhe ao vivo! \u{1F447}\nhttps://topfinds.com.br/meta');
 });
 
 test('meta: a frase do WhatsApp muda conforme o % total (e não diz 100% antes de bater)', () => {
@@ -107,9 +109,27 @@ test('meta: a frase do WhatsApp muda conforme o % total (e não diz 100% antes d
   assert.strictEqual(frase(comTotal(45000, 7500, 72000)), 'Falta muito pouco! Último gás, time!');      // 92%
   const quase = comTotal(48000, 8000, 79400);                                                           // 99,6%
   assert.match(mensagemWhatsApp(quase), /\*99% Total\*\nFalta muito pouco!/);
-  assert.match(mensagemWhatsApp(quase), /\n99% GIP\n/);
+  assert.match(mensagemWhatsApp(quase), /\n99% GIP · faltam 600 peças para o patinete\n/);
   assert.strictEqual(frase(comTotal(49120, 8240, 81900)), 'META BATIDA! A motinha elétrica vai ser sorteada!');
   assert.strictEqual(frase(comTotal(40000, 6000, 60000, '2027-01-05')), 'Meta encerrada. Obrigado pelo esforço de cada um!');
+});
+
+test('meta: a mensagem chama, de leve, só quem ainda não bateu (21/12, pedido do Douglas)', () => {
+  const fim = m => m.split('\n\n')[2];
+  assert.strictEqual(fim(mensagemWhatsApp(comTotal(25228, 4624, 124774, '2026-12-21'))),
+    'Exposição e Via, ainda temos 11 dias. Cada venda deixa o patinete mais perto!');
+  assert.strictEqual(fim(mensagemWhatsApp(comTotal(48500, 4624, 124774, '2026-12-21'))),
+    'Via, ainda temos 11 dias. Cada venda deixa o patinete mais perto!', 'só a Via faltando');
+  assert.strictEqual(fim(mensagemWhatsApp(comTotal(25228, 4624, 70000, '2026-12-21'))),
+    'Exposição, Via e GIP, ainda temos 11 dias. Cada venda deixa o patinete mais perto!');
+  assert.strictEqual(fim(mensagemWhatsApp(comTotal(25228, 4624, 124774, '2026-12-31'))),
+    'Exposição e Via, é o último dia. Cada venda deixa o patinete mais perto!');
+  const todas = mensagemWhatsApp(comTotal(48500, 8100, 124774, '2026-12-21'));
+  assert.strictEqual(fim(todas), 'Todas as operações bateram a meta. Parabéns, time!');
+  assert.match(todas, /101% Exposição · patinete garantido\n101% Via · patinete garantido\n156% GIP · patinete garantido/);
+  // encerrada: só os percentuais, sem "faltam" nem chamada
+  const enc = mensagemWhatsApp(comTotal(40000, 6000, 90000, '2027-01-05'));
+  assert.match(enc, /\n\n83% Exposição\n75% Via\n113% GIP\n\nAcompanhe/);
 });
 
 test('meta: botão de compartilhar abre o WhatsApp com a mensagem pronta', () => {
