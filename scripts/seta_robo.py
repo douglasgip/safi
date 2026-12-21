@@ -620,6 +620,9 @@ def abrir_seta(cfg, loja):
     if not top:
         raise RuntimeError('o Seta da loja %s não abriu' % loja)
     time.sleep(3)
+    # 21/12: o Seta reescreveu o título logo depois de abrir e o nome da loja sumiu por um instante -> espera voltar
+    if not esperar(lambda: loja_ou_nada(top), 30, passo=1):
+        raise RuntimeError('não reconheci a loja no título: ' + top.window_text())
     if loja_da_janela(top) != loja:
         raise RuntimeError('abriu o Seta de outra loja: ' + top.window_text())
     return top

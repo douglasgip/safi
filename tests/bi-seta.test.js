@@ -385,3 +385,12 @@ test('robô do Seta: data ignorada pelo Seta (07/12: saiu a listagem desde 2022)
   assert.match(py, /class PlanilhaIlegivel\(RuntimeError\)/);
   assert.match(fn, /except PlanilhaIlegivel/);
 });
+
+test('robô do Seta: se o nome da loja some do título logo depois de abrir, espera voltar em vez de dar erro', () => {
+  // 21/12: a Via abriu com "Empresa: Via Closet", o Seta reescreveu o título por um instante
+  // e o robô parou com "não reconheci a loja no título" (Via de 18 a 20/12 ficou sem atualizar).
+  const py = ler('scripts/seta_robo.py');
+  const fn = py.match(/def abrir_seta\([\s\S]*?\r?\n\r?\n\r?\n/);
+  assert.ok(fn, 'abrir_seta não encontrada');
+  assert.match(fn[0], /time\.sleep\(3\)\s+[\s\S]*?esperar\(lambda: loja_ou_nada\(top\), \d+/);
+});
