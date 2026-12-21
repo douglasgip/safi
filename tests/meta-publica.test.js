@@ -110,7 +110,7 @@ test('meta: a frase do WhatsApp muda conforme o % total (e não diz 100% antes d
   const quase = comTotal(48000, 8000, 79400);                                                           // 99,6%
   assert.match(mensagemWhatsApp(quase), /\*99% Total\*\nFalta muito pouco!/);
   assert.match(mensagemWhatsApp(quase), /\n99% GIP · faltam 600 peças para o patinete\n/);
-  assert.strictEqual(frase(comTotal(49120, 8240, 81900)), 'META BATIDA! A motinha elétrica vai ser sorteada!');
+  assert.strictEqual(frase(comTotal(49120, 8240, 81900, '2027-01-01')), 'META BATIDA! A motinha elétrica vai ser sorteada!', 'resultado final (dia seguinte ao fim)');
   assert.strictEqual(frase(comTotal(40000, 6000, 60000, '2027-01-05')), 'Meta encerrada. Obrigado pelo esforço de cada um!');
 });
 
@@ -130,6 +130,17 @@ test('meta: a mensagem chama, de leve, só quem ainda não bateu (21/12, pedido 
   // encerrada: só os percentuais, sem "faltam" nem chamada
   const enc = mensagemWhatsApp(comTotal(40000, 6000, 90000, '2027-01-05'));
   assert.match(enc, /\n\n83% Exposição\n75% Via\n113% GIP\n\nAcompanhe/);
+});
+
+test('meta: depois de bater, a frase muda a cada dia (21/12: "META BATIDA!" já tinha saído várias vezes)', () => {
+  const frase = r => mensagemWhatsApp(r).split('\n')[2];
+  const dias = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'];
+  const frases = dias.map(h => frase(comTotal(25228, 4624, 124774, h)));
+  assert.strictEqual(new Set(frases).size, dias.length, 'uma frase diferente por dia: ' + frases.join(' | '));
+  for (const f of frases) {
+    assert.doesNotMatch(f, /META BATIDA! A motinha elétrica vai ser sorteada!/);
+    assert.match(f, /motinha|meta/i, 'continua falando da motinha/meta: ' + f);
+  }
 });
 
 test('meta: botão de compartilhar abre o WhatsApp com a mensagem pronta', () => {

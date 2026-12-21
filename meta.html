@@ -258,6 +258,18 @@
       const P = M.P;
       let frase;
       if (M.estado === 'antes') frase = 'Largada em ' + (M.rotulo.split('começa em ')[1] || '') + '. Bora, time!';
+      else if (P >= 1 && M.estado === 'andamento') {
+        // 21/12 (pedido do Douglas): "META BATIDA!" já tinha saído várias vezes; depois de bater, uma frase por dia
+        const BATIDA = [
+          'Motinha garantida! Agora o foco são os patinetes.',
+          'A motinha já é nossa. E o time não para!',
+          'Meta geral batida e passando! Bora fechar dezembro com tudo.',
+          'A motinha vai ser sorteada! E ainda dá para ir além.',
+          'Seguimos acima da meta. Cada peça a mais conta!',
+          'Meta batida, motinha garantida. Que dezembro, time!',
+        ];
+        frase = BATIDA[(parseInt(M.diasTexto, 10) || 0) % BATIDA.length];
+      }
       else if (P >= 1) frase = 'META BATIDA! A motinha elétrica vai ser sorteada!';
       else if (M.estado === 'encerrada') frase = 'Meta encerrada. Obrigado pelo esforço de cada um!';
       else if (P < 0.10) frase = 'Largamos! Cada peça vendida conta.';
