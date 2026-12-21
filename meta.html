@@ -278,13 +278,16 @@
       else if (P < 0.75) frase = 'Passamos da metade! A motinha está cada vez mais perto.';
       else if (P < 0.90) frase = 'Reta final à vista. Não dá para tirar o pé agora!';
       else frase = 'Falta muito pouco! Último gás, time!';
-      // 21/12 (pedido do Douglas): durante a meta, cada operação mostra quanto falta para o patinete e o fim da
+      // 21/12 (pedido do Douglas): durante a meta, cada operação ganha uma frase de incentivo e o fim da
       // mensagem chama, de leve, só quem ainda não bateu.
       const andando = M.estado === 'andamento';
       const q = o => (o.meta ? o.feito / o.meta : 0);
       const nome = o => NOMES[o.operacao] || o.operacao;
-      const ops = M.ops.map(o => pc(q(o)) + ' ' + nome(o) + (!andando ? '' : q(o) >= 1 ? ' · patinete garantido'
-        : ' · faltam ' + Math.round(o.meta - o.feito).toLocaleString('pt-BR') + ' peças para o patinete')).join('\n');
+      // 21/12: incentivo conforme o % da própria operação (o Douglas não quis "faltam N peças")
+      const incentivo = x => x >= 1 ? 'Patinete garantido!' : x >= 0.90 ? 'Está quase, último gás!'
+        : x >= 0.75 ? 'Não falta tanto, vamos para cima!' : x >= 0.50 ? 'Vamos lá, já foi mais da metade!'
+        : x >= 0.25 ? 'Já foi um quarto do caminho, bora!' : 'Começando! Bora acelerar!';
+      const ops = M.ops.map(o => pc(q(o)) + ' ' + nome(o) + (andando ? ' · ' + incentivo(q(o)) : '')).join('\n');
       let chamada = '';
       if (andando) {
         const faltam = M.ops.filter(o => q(o) < 1).map(nome);
