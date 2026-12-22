@@ -10,7 +10,7 @@ const { ler, caminho } = require('./helpers/carregar');
 const ARQUIVOS = ['fluxo-caixa.html', 'despesas-fixas.html', 'fechamento.html', 'pedidos.html', 'conciliacao.html', 'produtos.html', 'plano-orcamentario.html'];
 const ROTAS = ['/fluxo-caixa', '/despesas-fixas', '/fechamento', '/pedidos', '/conciliacao', '/produtos', '/plano-orcamentario'];
 const CHAVES = ['fluxocaixa', 'despfixas', 'fechamento', 'pedidos', 'conciliacao', 'produtos', 'planoorc'];
-const PERMISSOES = /can_fluxo_caixa|can_despesas_fixas|despesas_fixas_(epgip|exposicao|viacloset)|can_pedidos|pedidos_(epgip|exposicao|viacloset|pode_\w+)|can_fechar_mes|can_produtos|can_plano_orcamentario/;
+const PERMISSOES = /can_fluxo_caixa|can_despesas_fixas|despesas_fixas_(epgip|exposicao|viacloset)|can_pedidos(?!_lojas)|pedidos_(epgip|exposicao|viacloset|pode_\w+)|can_fechar_mes|can_produtos|can_plano_orcamentario/;
 const TABELAS = /from\(['"](pedidos|pedidos_parcelas|despesas_fixas|despesas_fixas_lancamentos|fechamentos|fechamentos_log|produtos|produtos_analise|produtos_vendas_mes|produtos_importacoes|plano_orcamentario)['"]\)|rpc\(['"](fechamento_definir|auditoria_checagens|produtos_\w+)['"]/;
 
 // Telas e funções que continuam no ar.
@@ -25,7 +25,7 @@ test('menu, Home e ajuda não citam as telas retiradas', () => {
   const sidebar = ler('sidebar.js'), home = ler('index.html'), ajuda = ler('ajuda.js'), conteudo = ler('ajuda-conteudo.js');
   for (const k of CHAVES) {
     assert.ok(!new RegExp("'" + k + "'|\\b" + k + ':').test(sidebar), 'sidebar.js cita ' + k);
-    assert.ok(!home.includes('card-' + k), 'Home cita card-' + k);
+    assert.ok(!home.includes('card-' + k + '"'), 'Home cita card-' + k);
     assert.ok(!new RegExp('\\b' + k + ': \\[').test(ajuda), 'ajuda.js cita ' + k);
     assert.ok(!new RegExp('^  ' + k + ': \\{', 'm').test(conteudo), 'ajuda-conteudo.js cita ' + k);
   }
@@ -63,7 +63,9 @@ test('GerônIA só lista funcionários ativos', () => {
 test('textos de ajuda e telas não citam mais as telas retiradas', () => {
   // 02/12: "Fluxo de Caixa" saiu da lista — o nome voltou a ser usado, agora pela tela do OTB (/fluxo-otb).
   // A tela antiga continua fora (arquivo, rota /fluxo-caixa, chave e permissão conferidos acima).
-  const NOMES = /Fechamento do Mês|Despesas Fixas|Conciliação|Produtos &(amp;)? Estoque|Plano Orçamentário|\bPedidos\b|\bpedidos\b/;
+  // 22/12: o mesmo com "Pedidos": voltou como "Fluxo de Pedidos - Lojas" (/fluxo-pedidos, chave pedidoslojas,
+  // permissão can_pedidos_lojas). O que continua proibido é a tela antiga "Pedidos" sozinha.
+  const NOMES = /Fechamento do Mês|Despesas Fixas|Conciliação|Produtos &(amp;)? Estoque|Plano Orçamentário|(?<!Fluxo de )\bPedidos\b(?! - Lojas| a faturar| lançados)/;
   const achados = [];
   for (const f of ['ajuda-conteudo.js', ...TELAS]) {
     // comentários de código podem citar a história; o que conta é o texto que a pessoa vê

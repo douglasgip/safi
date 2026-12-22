@@ -443,6 +443,18 @@
             </div>
           </a>
 
+          <a href="/fluxo-pedidos" id="card-pedidoslojas" class="dash-card theme-cyan" style="display:none">
+            <div class="dash-card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            </div>
+            <div class="dash-card-title">Fluxo de Pedidos - Lojas</div>
+            <div class="dash-card-desc">Compras da ISA e da VIA lançadas pelas compradoras: o que falta receber em cada mês vai para o Fluxo de Caixa.</div>
+            <div class="dash-card-arrow">
+              Acessar
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </div>
+          </a>
+
         </div>
       </div>
 
@@ -587,6 +599,8 @@
       if (showTesouraria) { const c=document.getElementById('card-tesouraria'); if(c) c.style.display=''; }
       const showOtb = !!prof && (prof.is_admin || prof.can_otb === true || prof.can_otb_editar === true);
       if (showOtb) { const c=document.getElementById('card-otb'); if(c) c.style.display=''; }
+      const showPedidos = !!prof && (prof.is_admin || prof.can_pedidos_lojas === true);
+      if (showPedidos) { const c=document.getElementById('card-pedidoslojas'); if(c) c.style.display=''; }
       if (showDre) { const c=document.getElementById('card-conselho'); if(c) c.style.display=''; }
       if (showDre) { ['card-bi','card-cascata'].forEach(id => { const c=document.getElementById(id); if(c) c.style.display=''; }); }
       const showCalcCompras = !!prof && (prof.is_admin || prof.can_calc_compras === true);
@@ -611,7 +625,7 @@
       // um rótulo de setor flutuando sem nada embaixo (mesmos setores da barra lateral).
       [
         ['section-conselho', ['card-conselho','card-reunioes']],
-        ['section-financeiro', ['card-dre','card-cascata','card-lancamentos','card-bi','card-orcamento','card-tesouraria','card-otb']],
+        ['section-financeiro', ['card-dre','card-cascata','card-lancamentos','card-bi','card-orcamento','card-tesouraria','card-otb','card-pedidoslojas']],
         ['section-contabil', ['card-resumo']],
         ['section-compras', ['card-calccompras','card-calcimport']],
         ['section-pessoal', ['card-funcionarios']],

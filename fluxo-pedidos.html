@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAFI | Fluxo de Pedidos - Lojas</title>
+  <link rel="icon" type="image/png" href="/public/favicon.png">
+  <link rel="apple-touch-icon" href="/public/favicon.png">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#080b14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SAFI">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/user-menu.js"></script>
+  <script src="/sidebar.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font-family: 'Inter', sans-serif; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #080b14; color: #f1f5f9; }
+    .bg { position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse at 20% 50%, #062a3f 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, #0d3058 0%, transparent 55%), linear-gradient(135deg, #080b14 0%, #0d1022 50%, #080b14 100%); }
+    .grid-overlay { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px); background-size: 48px 48px; }
+
+    .dc-sidebar-backdrop { display: none; position: fixed; inset: 0; z-index: 990; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px); }
+    .dc-sidebar-backdrop.open { display: block; }
+    .dc-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; z-index: 991; background: rgba(8,11,20,0.98); border-right: 1px solid rgba(255,255,255,0.09); overflow-y: auto; transform: translateX(-100%); transition: transform 0.28s cubic-bezier(.16,1,.3,1); display: flex; flex-direction: column; }
+    .dc-sidebar.open { transform: translateX(0); }
+    .dc-sidebar-nav-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 20px; background: transparent; border: none; border-radius: 10px; cursor: pointer; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: #94a3b8; text-align: left; text-decoration: none; }
+    .dc-sidebar-nav-btn:hover, .dc-sidebar-nav-btn.active { background: rgba(56,189,248,0.12); color: #7dd3fc; }
+    .dc-sidebar-group-row { display: flex; align-items: center; gap: 2px; }
+    .dc-sidebar-submenu { display: flex; flex-direction: column; }
+    .dc-sidebar-sub-btn { padding-left: 44px !important; }
+    .dc-sidebar-chevron { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-right: 4px; background: transparent; border: none; border-radius: 8px; cursor: pointer; color: #64748b; flex-shrink: 0; }
+    .dc-sidebar-chevron:hover { background: rgba(255,255,255,0.08); color: #f1f5f9; }
+    .dc-sidebar-chevron.collapsed svg { transform: rotate(-90deg); }
+    .dc-sidebar-submenu.collapsed { display: none; }
+
+    .header { position: relative; z-index: 100; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 20px; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(8,11,20,0.85); backdrop-filter: blur(20px); }
+    .header-brand { display: flex; align-items: center; gap: 14px; }
+    .header-logo-full { height: 30px; width: auto; object-fit: contain; }
+    #fp-hamburger { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; cursor: pointer; color: #94a3b8; flex-shrink: 0; }
+    #fp-hamburger:hover { background: rgba(255,255,255,0.1); color: #f1f5f9; }
+    .header-sub { font-size: 10px; font-weight: 600; color: #475569; letter-spacing: 2px; text-transform: uppercase; }
+
+    .main { position: relative; z-index: 10; flex: 1; padding: 24px; overflow-y: auto; }
+    .inner { max-width: 1180px; margin: 0 auto; }
+    .toolbar { margin-bottom: 16px; }
+    .toolbar h1 { font-size: 19px; font-weight: 800; color: #f8fafc; letter-spacing: -0.3px; }
+    .toolbar-sub { font-size: 12.5px; color: #64748b; margin-top: 3px; line-height: 1.5; max-width: 860px; }
+
+    .abas { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .aba { padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: #94a3b8; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .aba.ativa { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.5); color: #e0f2fe; }
+
+    .panel { background: rgba(15,23,42,0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; backdrop-filter: blur(16px); padding: 18px 20px; margin-bottom: 16px; }
+    .panel-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .panel-head { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #7dd3fc; }
+    .panel-sub { font-size: 12px; color: #64748b; margin-top: 4px; line-height: 1.5; }
+
+    .periodo { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+    .periodo label, .campo { display: flex; flex-direction: column; gap: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #64748b; }
+    input[type=month], input[type=date], input[type=text], select, textarea { padding: 9px 11px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; color: #f1f5f9; font-family: inherit; font-size: 13px; outline: none; color-scheme: dark; }
+    input:focus, select:focus, textarea:focus { border-color: #38bdf8; }
+    input.err { border-color: #f87171; }
+
+    .tw { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; font-size: 10px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #64748b; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.1); white-space: nowrap; }
+    td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); white-space: nowrap; }
+    .r { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.tot td { font-weight: 800; color: #f8fafc; border-top: 1px solid rgba(255,255,255,0.18); }
+    tr.tot td.neg, td.neg { color: #f87171; }
+    td.vz { color: #334155; }
+    .resumo td:first-child, .resumo th:first-child { position: sticky; left: 0; background: rgba(15,23,42,0.98); }
+
+    .novo { display: grid; grid-template-columns: 1.6fr 1fr 150px 150px 1.6fr auto; gap: 10px; align-items: end; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 15px; border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; border: none; }
+    .btn-primary { background: linear-gradient(135deg, #7dd3fc 0%, #38bdf8 55%, #0284c7 100%); color: #082f49; box-shadow: 0 4px 0 #075985; }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-ghost { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #94a3b8; }
+    .btn-ghost:hover { background: rgba(255,255,255,0.09); color: #f1f5f9; }
+    .btn-mini { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+    .btn-perigo { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: #fca5a5; }
+    .msg { font-size: 12px; color: #64748b; margin-top: 8px; min-height: 16px; }
+    .msg.ok { color: #34d399; } .msg.erro { color: #f87171; }
+
+    .filtros { display: flex; gap: 6px; }
+    .chip { padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: #94a3b8; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .chip.ativo { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.5); color: #e0f2fe; }
+    tr.ped { cursor: pointer; }
+    tr.ped:hover td { background: rgba(255,255,255,0.025); }
+    tr.ped.quitado td { color: #64748b; }
+    .sit { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+    .sit.aberto { background: rgba(251,191,36,0.14); color: #fcd34d; }
+    .sit.parcial { background: rgba(56,189,248,0.14); color: #7dd3fc; }
+    .sit.fechado { background: rgba(52,211,153,0.12); color: #6ee7b7; }
+    tr.baixas td { background: rgba(255,255,255,0.02); white-space: normal; padding: 10px 14px 14px 34px; }
+    .bx { display: grid; grid-template-columns: 90px 90px 120px 1fr auto; gap: 10px; align-items: center; font-size: 12px; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,0.07); }
+    .bx:last-child { border-bottom: none; }
+    .bx .quem { color: #64748b; font-size: 11px; }
+    .vazio { color: #64748b; font-size: 12.5px; padding: 14px 4px; }
+    .acoes-ped { display: flex; gap: 6px; justify-content: flex-end; }
+
+    .modal-bg { display: none; position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { width: 100%; max-width: 460px; background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 20px; }
+    .modal h2 { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+    .modal .sub { font-size: 12px; color: #64748b; margin-bottom: 14px; line-height: 1.5; }
+    .modal .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal .grade .full { grid-column: 1 / -1; }
+    .tipos { display: flex; gap: 8px; }
+    .tipos button { flex: 1; }
+    .modal-acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+    #fp-loading { flex: 1; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px; }
+
+    @media (max-width: 900px) {
+      .novo { grid-template-columns: 1fr 1fr; }
+      .novo .larga { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      .header { padding: 0 14px; } .header-logo-full { height: 24px; }
+      .main { padding: 14px; } .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="grid-overlay"></div>
+
+  <div class="dc-sidebar-backdrop" id="fp-sidebar-backdrop"></div>
+  <aside class="dc-sidebar" id="fp-sidebar"></aside>
+
+  <header class="header">
+    <div class="header-brand">
+      <button id="fp-hamburger" aria-label="Menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <a href="/" style="display:flex;align-items:center;text-decoration:none">
+        <img src="/public/logo cheia.png" alt="SAFI" class="header-logo-full">
+      </a>
+      <div class="header-sub">Fluxo de Pedidos - Lojas</div>
+    </div>
+    <div id="fp-nav-user-info" style="display:none"></div>
+  </header>
+
+  <div id="fp-loading">Carregando…</div>
+
+  <main class="main" id="fp-main" style="display:none">
+    <div class="inner">
+      <div class="toolbar">
+        <h1>Fluxo de Pedidos - Lojas</h1>
+        <div class="toolbar-sub">Lance cada pedido de compra com o <b>valor total</b> e o <b>mês de entrega</b>. Conforme a mercadoria chega, dê <b>baixa</b> (pode ser parcial) ou cancele o que não vier. O <b>saldo aberto a contabilizar</b> entra sozinho no Fluxo de Caixa, na linha "Pedidos a faturar" da loja.</div>
+      </div>
+
+      <div class="abas" id="abas"></div>
+
+      <div class="panel">
+        <div class="panel-top">
+          <div><div class="panel-head" id="resumo-titulo">Resumo por mês de entrega</div>
+            <div class="panel-sub">Mesmo formato da planilha: pedidos a receber, recebidos/cancelados e o saldo aberto.</div></div>
+          <div class="periodo">
+            <label>De<input type="month" id="fp-de"></label>
+            <label>Até<input type="month" id="fp-ate"></label>
+          </div>
+        </div>
+        <div class="tw"><table class="resumo" id="resumo"></table></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head" style="margin-bottom:10px">Novo pedido</div>
+        <form class="novo" id="form-novo" autocomplete="off">
+          <label class="campo larga">Fornecedor<input type="text" id="n-fornecedor" maxlength="120"></label>
+          <label class="campo">Nº do pedido<input type="text" id="n-numero" maxlength="40" placeholder="opcional"></label>
+          <label class="campo">Mês de entrega<input type="month" id="n-mes"></label>
+          <label class="campo">Valor total (R$)<input type="text" id="n-valor" inputmode="decimal" placeholder="0,00"></label>
+          <label class="campo larga">Observação<input type="text" id="n-obs" maxlength="300" placeholder="opcional"></label>
+          <button type="submit" class="btn btn-primary" id="n-lancar">Lançar pedido</button>
+        </form>
+        <div class="msg" id="n-msg"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-top">
+          <div><div class="panel-head" id="lista-titulo">Pedidos lançados</div>
+            <div class="panel-sub">Clique no pedido para ver as baixas.</div></div>
+          <div class="filtros">
+            <button type="button" class="chip ativo" data-filtro="aberto">Em aberto</button>
+            <button type="button" class="chip" data-filtro="todos">Todos</button>
+          </div>
+        </div>
+        <div class="tw"><table id="lista"></table></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-bg" id="m-baixa">
+    <div class="modal">
+      <h2>Dar baixa</h2>
+      <div class="sub" id="b-sub"></div>
+      <div class="grade">
+        <div class="full tipos">
+          <button type="button" class="btn btn-ghost" data-tipo="recebido">Recebido</button>
+          <button type="button" class="btn btn-ghost" data-tipo="cancelado">Cancelado</button>
+        </div>
+        <label class="campo">Valor (R$)<input type="text" id="b-valor" inputmode="decimal"></label>
+        <label class="campo">Data<input type="date" id="b-data"></label>
+        <label class="campo full">Observação<input type="text" id="b-obs" maxlength="300" placeholder="opcional (ex.: nota 1234)"></label>
+      </div>
+      <div class="msg" id="b-msg"></div>
+      <div class="modal-acoes">
+        <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+        <button type="button" class="btn btn-primary" id="b-salvar">Dar baixa</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="m-editar">
+    <div class="modal">
+      <h2>Editar pedido</h2>
+      <div class="sub">O valor não pode ficar menor que o que já teve baixa.</div>
+      <div class="grade">
+        <label class="campo full">Fornecedor<input type="text" id="e-fornecedor" maxlength="120"></label>
+        <label class="campo">Nº do pedido<input type="text" id="e-numero" maxlength="40"></label>
+        <label class="campo">Mês de entrega<input type="month" id="e-mes"></label>
+        <label class="campo">Valor total (R$)<input type="text" id="e-valor" inputmode="decimal"></label>
+        <label class="campo full">Observação<input type="text" id="e-obs" maxlength="300"></label>
+      </div>
+      <div class="msg" id="e-msg"></div>
+      <div class="modal-acoes">
+        <button type="button" class="btn btn-perigo" id="e-excluir" style="margin-right:auto">Excluir pedido</button>
+        <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+        <button type="button" class="btn btn-primary" id="e-salvar">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL  = 'https://ujsoqyhkebasszwtexmp.supabase.co';
+    const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqc29xeWhrZWJhc3N6d3RleG1wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY0MzQwNDMsImV4cCI6MjEwMjAxMDA0M30.Pad05NiXhnDnOSdGLUnn_HYnKbrD19_hE6eeM9hln6c';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+    const g = id => document.getElementById(id);
+    const LOJAS = { ISA: 'ISA — Exposição Paulista', VIA: 'VIA — Via Closet' };
+    const NOME_MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+    const LOJA_KEY = 'safi_pedidos_loja', PERIODO_KEY = 'safi_pedidos_periodo';
+
+    SafiSidebar.mount('fp', { active: 'pedidoslojas', accent: { g1: '#38bdf8', g2: '#0284c7', text: '#082f49', adminRgb: '56,189,248', adminFg: '#7dd3fc' } });
+    wireSidebarToggle('fp');
+
+    // ---------- regras (funções puras, testadas em tests/fluxo-pedidos.test.js) ----------
+
+    // Valor no jeito brasileiro: "15.000", "1.234,56", "R$ 2.000". Vazio = null; lixo = NaN.
+    function parseValor(s) {
+      if (s == null) return null;
+      let t = String(s).replace(/R\$/g, '').replace(/\s/g, '');
+      if (t === '') return null;
+      t = t.replace(/\./g, '').replace(',', '.');
+      if (!/^-?\d+(\.\d+)?$/.test(t)) return NaN;
+      return Math.round(Number(t) * 100) / 100;
+    }
+
+    // Recebido, cancelado e saldo de um pedido a partir das baixas.
+    function saldoPedido(p, baixas) {
+      let recebido = 0, cancelado = 0;
+      baixas.forEach(b => {
+        if (b.pedido_id !== p.id) return;
+        if (b.tipo === 'cancelado') cancelado += Number(b.valor); else recebido += Number(b.valor);
+      });
+      recebido = Math.round(recebido * 100) / 100; cancelado = Math.round(cancelado * 100) / 100;
+      return { recebido, cancelado, saldo: Math.round((Number(p.valor) - recebido - cancelado) * 100) / 100 };
+    }
+
+    // Resumo da planilha por mês de entrega: pedidos a receber, recebidos/cancelados e saldo aberto a contabilizar.
+    function resumoPedidos(pedidos, baixas, meses) {
+      const r = { pedidos: {}, baixas: {}, saldo: {}, total: { pedidos: 0, baixas: 0, saldo: 0 } };
+      meses.forEach(m => { r.pedidos[m] = 0; r.baixas[m] = 0; r.saldo[m] = 0; });
+      const porPedido = {};
+      baixas.forEach(b => { porPedido[b.pedido_id] = (porPedido[b.pedido_id] || 0) + Number(b.valor); });
+      pedidos.forEach(p => {
+        if (!(p.mes in r.pedidos)) return;
+        const v = Number(p.valor), bx = porPedido[p.id] || 0;
+        r.pedidos[p.mes] += v; r.baixas[p.mes] += bx; r.saldo[p.mes] += v - bx;
+        r.total.pedidos += v; r.total.baixas += bx; r.total.saldo += v - bx;
+      });
+      const arr = x => Math.round(x * 100) / 100;
+      meses.forEach(m => { r.pedidos[m] = arr(r.pedidos[m]); r.baixas[m] = arr(r.baixas[m]); r.saldo[m] = arr(r.saldo[m]); });
+      Object.keys(r.total).forEach(k => { r.total[k] = arr(r.total[k]); });
+      return r;
+    }
+
+    function validarPedido(d) {
+      if (!d.fornecedor || !String(d.fornecedor).trim()) return 'Informe o fornecedor.';
+      if (!/^\d{4}-\d{2}$/.test(d.mes || '')) return 'Informe o mês de entrega.';
+      const v = parseValor(d.valor);
+      if (v == null || Number.isNaN(v) || !(v > 0)) return 'Informe o valor total do pedido (maior que zero).';
+      return null;
+    }
+
+    function validarBaixa(valorTxt, saldo) {
+      const v = parseValor(valorTxt);
+      if (v == null || Number.isNaN(v) || !(v > 0)) return 'Informe o valor da baixa (maior que zero).';
+      if (v > Math.round(saldo * 100) / 100) return 'A baixa passa do saldo do pedido (' + fmtBRL(saldo) + ').';
+      return null;
+    }
+
+    // "2026-12", "2027-06" -> ['2026-12-01', ..., '2027-06-01'] (no máximo 12 meses)
+    function mesesEntre(de, ate) {
+      if (de > ate) { const x = de; de = ate; ate = x; }
+      let a = +de.slice(0, 4), m = +de.slice(5, 7);
+      const a2 = +ate.slice(0, 4), m2 = +ate.slice(5, 7);
+      const out = [];
+      while ((a < a2 || (a === a2 && m <= m2)) && out.length < 12) {
+        out.push(a + '-' + String(m).padStart(2, '0') + '-01');
+        m++; if (m > 12) { m = 1; a++; }
+      }
+      return out;
+    }
+
+    function fmtBRL(v) { return (v < 0 ? '-' : '') + 'R$ ' + Math.abs(+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function fmtVal(v) { return (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    const rotMes = m => NOME_MES[+m.slice(5, 7) - 1] + '/' + m.slice(2, 4);
+    const rotData = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+    function mesAtual(desloc) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + (desloc || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+    function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+    // ---------- estado ----------
+    let LOJA = 'ISA', MESES = [], PEDIDOS = [], BAIXAS = [], FILTRO = 'aberto', ABERTO = null, ATUAL = null, TIPO = 'recebido';
+    try { const l = localStorage.getItem(LOJA_KEY); if (LOJAS[l]) LOJA = l; } catch (e) {}
+
+    async function buscarTudo(tabela, ordem) {
+      const out = [];
+      for (let ini = 0; ; ini += 1000) {
+        const { data, error } = await sb.from(tabela).select('*').order(ordem).range(ini, ini + 999);
+        if (error) throw error;
+        out.push(...data);
+        if (data.length < 1000) break;
+      }
+      return out;
+    }
+    async function carregar() {
+      try {
+        const [p, b] = await Promise.all([buscarTudo('pedidos_lojas', 'mes'), buscarTudo('pedidos_lojas_baixas', 'data')]);
+        PEDIDOS = p; BAIXAS = b;
+        render();
+      } catch (err) {
+        g('lista').innerHTML = '<tr><td class="vazio">Não consegui carregar os pedidos: ' + esc(err.message || err) + '</td></tr>';
+      }
+    }
+
+    // ---------- tela ----------
+    function renderAbas() {
+      g('abas').innerHTML = Object.keys(LOJAS).map(k => '<button type="button" class="aba' + (k === LOJA ? ' ativa' : '') + '" data-loja="' + k + '">' + LOJAS[k] + '</button>').join('');
+    }
+    function renderResumo() {
+      const ped = PEDIDOS.filter(p => p.loja === LOJA);
+      const r = resumoPedidos(ped, BAIXAS, MESES);
+      const cel = (v, neg) => '<td class="r' + (v ? '' : ' vz') + (neg && v < 0 ? ' neg' : '') + '">' + (v ? fmtVal(v) : '—') + '</td>';
+      g('resumo-titulo').textContent = 'Resumo por mês de entrega — ' + LOJAS[LOJA];
+      g('resumo').innerHTML = '<thead><tr><th></th>' + MESES.map(m => '<th class="r">' + rotMes(m) + '</th>').join('') + '<th class="r">Total</th></tr></thead><tbody>' +
+        '<tr><td>Total pedidos a receber</td>' + MESES.map(m => cel(r.pedidos[m])).join('') + cel(r.total.pedidos) + '</tr>' +
+        '<tr><td>Total recebidos / cancelados</td>' + MESES.map(m => cel(r.baixas[m])).join('') + cel(r.total.baixas) + '</tr>' +
+        '<tr class="tot"><td>Saldo aberto a contabilizar</td>' + MESES.map(m => cel(r.saldo[m], true)).join('') + cel(r.total.saldo, true) + '</tr></tbody>';
+    }
+    function situacao(s, p) {
+      if (s.saldo <= 0) return '<span class="sit fechado">' + (s.recebido > 0 ? 'Recebido' : 'Cancelado') + '</span>';
+      if (s.recebido + s.cancelado > 0) return '<span class="sit parcial">Parcial</span>';
+      return '<span class="sit aberto">Em aberto</span>';
+    }
+    function renderLista() {
+      g('lista-titulo').textContent = 'Pedidos lançados — ' + LOJAS[LOJA];
+      const ped = PEDIDOS.filter(p => p.loja === LOJA).map(p => Object.assign({}, p, { s: saldoPedido(p, BAIXAS) }))
+        .filter(p => FILTRO === 'todos' || p.s.saldo > 0)
+        .sort((a, b) => a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : a.fornecedor.localeCompare(b.fornecedor, 'pt-BR'));
+      if (!ped.length) { g('lista').innerHTML = '<tr><td class="vazio">' + (FILTRO === 'todos' ? 'Nenhum pedido lançado nesta loja.' : 'Nenhum pedido em aberto nesta loja.') + '</td></tr>'; return; }
+      let h = '<thead><tr><th>Entrega</th><th>Fornecedor</th><th>Nº pedido</th><th class="r">Valor</th><th class="r">Recebido</th><th class="r">Cancelado</th><th class="r">Saldo</th><th>Situação</th><th></th></tr></thead><tbody>';
+      ped.forEach(p => {
+        h += '<tr class="ped' + (p.s.saldo <= 0 ? ' quitado' : '') + '" data-id="' + p.id + '"><td>' + rotMes(p.mes) + '</td><td>' + esc(p.fornecedor) + '</td><td>' + esc(p.numero || '—') + '</td>' +
+          '<td class="r">' + fmtVal(p.valor) + '</td><td class="r">' + (p.s.recebido ? fmtVal(p.s.recebido) : '—') + '</td><td class="r">' + (p.s.cancelado ? fmtVal(p.s.cancelado) : '—') + '</td>' +
+          '<td class="r"><b>' + fmtVal(p.s.saldo) + '</b></td><td>' + situacao(p.s, p) + '</td>' +
+          '<td><div class="acoes-ped">' + (p.s.saldo > 0 ? '<button type="button" class="btn btn-primary btn-mini" data-baixa="' + p.id + '">Dar baixa</button>' : '') +
+          '<button type="button" class="btn btn-ghost btn-mini" data-editar="' + p.id + '">Editar</button></div></td></tr>';
+        if (ABERTO === p.id) {
+          const bx = BAIXAS.filter(b => b.pedido_id === p.id);
+          h += '<tr class="baixas"><td colspan="9">' +
+            (p.obs ? '<div class="bx"><span class="quem" style="grid-column:1/-1">Obs.: ' + esc(p.obs) + '</span></div>' : '') +
+            (bx.length ? bx.map(b => '<div class="bx"><span>' + rotData(b.data) + '</span><span>' + (b.tipo === 'cancelado' ? 'Cancelado' : 'Recebido') + '</span><span class="r">' + fmtBRL(b.valor) + '</span>' +
+              '<span class="quem">' + esc(b.obs || '') + (b.criado_por ? (b.obs ? ' · ' : '') + 'por ' + esc(b.criado_por) : '') + '</span>' +
+              '<button type="button" class="btn btn-perigo btn-mini" data-apagar-baixa="' + b.id + '">Desfazer</button></div>').join('')
+              : '<div class="quem">Nenhuma baixa ainda.</div>') +
+            '<div class="quem" style="margin-top:6px">Lançado ' + (p.criado_por ? 'por ' + esc(p.criado_por) + ' ' : '') + 'em ' + new Date(p.criado_em).toLocaleDateString('pt-BR') +
+            (p.atualizado_por ? ' · alterado por ' + esc(p.atualizado_por) : '') + '</div></td></tr>';
+        }
+      });
+      g('lista').innerHTML = h + '</tbody>';
+    }
+    function render() { renderAbas(); renderResumo(); renderLista(); }
+
+    // ---------- eventos ----------
+    g('abas').addEventListener('click', e => {
+      const b = e.target.closest('[data-loja]'); if (!b) return;
+      LOJA = b.dataset.loja; ABERTO = null;
+      try { localStorage.setItem(LOJA_KEY, LOJA); } catch (err) {}
+      render();
+    });
+    document.querySelectorAll('[data-filtro]').forEach(c => c.addEventListener('click', () => {
+      FILTRO = c.dataset.filtro;
+      document.querySelectorAll('[data-filtro]').forEach(x => x.classList.toggle('ativo', x === c));
+      renderLista();
+    }));
+    function mudarPeriodo(de, ate) {
+      MESES = mesesEntre(de, ate);
+      g('fp-de').value = MESES[0].slice(0, 7); g('fp-ate').value = MESES[MESES.length - 1].slice(0, 7);
+      try { localStorage.setItem(PERIODO_KEY, JSON.stringify([g('fp-de').value, g('fp-ate').value])); } catch (e) {}
+      renderResumo();
+    }
+    ['fp-de', 'fp-ate'].forEach(id => g(id).addEventListener('change', () => { if (g('fp-de').value && g('fp-ate').value) mudarPeriodo(g('fp-de').value, g('fp-ate').value); }));
+
+    function msg(id, texto, cls) { g(id).className = 'msg' + (cls ? ' ' + cls : ''); g(id).textContent = texto || ''; }
+    function amigavel(err) {
+      const m = String((err && err.message) || err || '');
+      if (/row-level security|permission denied/i.test(m)) return 'Sem permissão para lançar pedidos.';
+      return m;
+    }
+
+    g('form-novo').addEventListener('submit', async e => {
+      e.preventDefault();
+      const d = { fornecedor: g('n-fornecedor').value.trim(), numero: g('n-numero').value.trim(), mes: g('n-mes').value, valor: g('n-valor').value, obs: g('n-obs').value.trim() };
+      const erro = validarPedido(d);
+      if (erro) return msg('n-msg', erro, 'erro');
+      g('n-lancar').disabled = true; msg('n-msg', 'Lançando…');
+      const { error } = await sb.from('pedidos_lojas').insert({ loja: LOJA, fornecedor: d.fornecedor, numero: d.numero || null, mes: d.mes + '-01', valor: parseValor(d.valor), obs: d.obs || null });
+      g('n-lancar').disabled = false;
+      if (error) return msg('n-msg', 'Não lancei: ' + amigavel(error), 'erro');
+      ['n-fornecedor', 'n-numero', 'n-valor', 'n-obs'].forEach(id => { g(id).value = ''; });
+      msg('n-msg', 'Pedido lançado em ' + LOJAS[LOJA] + '.', 'ok');
+      await carregar();
+      g('n-fornecedor').focus();
+    });
+
+    function abrirModal(id) { g(id).classList.add('open'); }
+    function fecharModais() { document.querySelectorAll('.modal-bg').forEach(m => m.classList.remove('open')); }
+    document.querySelectorAll('[data-fechar]').forEach(b => b.addEventListener('click', fecharModais));
+    document.querySelectorAll('.modal-bg').forEach(m => m.addEventListener('click', e => { if (e.target === m) fecharModais(); }));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharModais(); });
+
+    function escolherTipo(t) {
+      TIPO = t;
+      document.querySelectorAll('[data-tipo]').forEach(b => { b.className = 'btn ' + (b.dataset.tipo === t ? 'btn-primary' : 'btn-ghost'); });
+      g('b-salvar').textContent = t === 'cancelado' ? 'Cancelar este valor' : 'Dar baixa';
+    }
+    document.querySelectorAll('[data-tipo]').forEach(b => b.addEventListener('click', () => escolherTipo(b.dataset.tipo)));
+
+    g('lista').addEventListener('click', async e => {
+      const bxBtn = e.target.closest('[data-baixa]'), edBtn = e.target.closest('[data-editar]'), apBtn = e.target.closest('[data-apagar-baixa]');
+      if (bxBtn) {
+        ATUAL = PEDIDOS.find(p => p.id === bxBtn.dataset.baixa);
+        const s = saldoPedido(ATUAL, BAIXAS);
+        g('b-sub').textContent = ATUAL.fornecedor + (ATUAL.numero ? ' · nº ' + ATUAL.numero : '') + ' · entrega ' + rotMes(ATUAL.mes) + ' · saldo ' + fmtBRL(s.saldo);
+        g('b-valor').value = fmtVal(s.saldo); g('b-data').value = hoje(); g('b-obs').value = '';
+        escolherTipo('recebido'); msg('b-msg', '');
+        abrirModal('m-baixa'); g('b-valor').select();
+        return;
+      }
+      if (edBtn) {
+        ATUAL = PEDIDOS.find(p => p.id === edBtn.dataset.editar);
+        g('e-fornecedor').value = ATUAL.fornecedor; g('e-numero').value = ATUAL.numero || ''; g('e-mes').value = ATUAL.mes.slice(0, 7);
+        g('e-valor').value = fmtVal(ATUAL.valor); g('e-obs').value = ATUAL.obs || ''; msg('e-msg', '');
+        abrirModal('m-editar');
+        return;
+      }
+      if (apBtn) {
+        if (!confirm('Desfazer esta baixa? O valor volta para o saldo do pedido.')) return;
+        const { error } = await sb.from('pedidos_lojas_baixas').delete().eq('id', apBtn.dataset.apagarBaixa);
+        if (error) return alert('Não desfiz: ' + amigavel(error));
+        return carregar();
+      }
+      const tr = e.target.closest('tr.ped'); if (!tr) return;
+      ABERTO = ABERTO === tr.dataset.id ? null : tr.dataset.id;
+      renderLista();
+    });
+
+    g('b-salvar').addEventListener('click', async () => {
+      const s = saldoPedido(ATUAL, BAIXAS);
+      const erro = validarBaixa(g('b-valor').value, s.saldo);
+      if (erro) return msg('b-msg', erro, 'erro');
+      if (!g('b-data').value) return msg('b-msg', 'Informe a data.', 'erro');
+      g('b-salvar').disabled = true; msg('b-msg', 'Salvando…');
+      const { error } = await sb.from('pedidos_lojas_baixas').insert({ pedido_id: ATUAL.id, tipo: TIPO, valor: parseValor(g('b-valor').value), data: g('b-data').value, obs: g('b-obs').value.trim() || null });
+      g('b-salvar').disabled = false;
+      if (error) return msg('b-msg', 'Não salvei: ' + amigavel(error), 'erro');
+      ABERTO = ATUAL.id;
+      fecharModais();
+      carregar();
+    });
+
+    g('e-salvar').addEventListener('click', async () => {
+      const d = { fornecedor: g('e-fornecedor').value.trim(), numero: g('e-numero').value.trim(), mes: g('e-mes').value, valor: g('e-valor').value, obs: g('e-obs').value.trim() };
+      const erro = validarPedido(d);
+      if (erro) return msg('e-msg', erro, 'erro');
+      g('e-salvar').disabled = true; msg('e-msg', 'Salvando…');
+      const { error } = await sb.from('pedidos_lojas').update({ fornecedor: d.fornecedor, numero: d.numero || null, mes: d.mes + '-01', valor: parseValor(d.valor), obs: d.obs || null }).eq('id', ATUAL.id);
+      g('e-salvar').disabled = false;
+      if (error) return msg('e-msg', 'Não salvei: ' + amigavel(error), 'erro');
+      fecharModais();
+      carregar();
+    });
+    g('e-excluir').addEventListener('click', async () => {
+      if (!confirm('Excluir o pedido de ' + ATUAL.fornecedor + ' e todas as baixas dele? Isso não tem volta.')) return;
+      const { error } = await sb.from('pedidos_lojas').delete().eq('id', ATUAL.id);
+      if (error) return msg('e-msg', 'Não excluí: ' + amigavel(error), 'erro');
+      fecharModais();
+      carregar();
+    });
+
+    async function init() {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return window.location.replace('/login');
+      const { data: profRows } = await sb.from('user_profiles').select('*').eq('id', data.session.user.id).limit(1);
+      const prof = (profRows && profRows[0]) || null;
+      if (!prof || !(prof.is_admin || prof.can_pedidos_lojas === true)) return window.location.replace('/');
+      SafiSidebar.apply('fp', prof, { email: data.session.user.email, sb });
+      g('fp-loading').style.display = 'none';
+      g('fp-main').style.display = 'block';
+      let de = mesAtual(0), ate = mesAtual(6);
+      try { const s = JSON.parse(localStorage.getItem(PERIODO_KEY)); if (s && s[0] && s[1]) { de = s[0]; ate = s[1]; } } catch (e) {}
+      MESES = mesesEntre(de, ate);
+      g('fp-de').value = MESES[0].slice(0, 7); g('fp-ate').value = MESES[MESES.length - 1].slice(0, 7);
+      g('n-mes').value = mesAtual(0);
+      render();
+      carregar();
+    }
+
+    init();
+  </script>
+</body>
+</html>

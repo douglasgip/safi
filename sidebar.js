@@ -30,6 +30,7 @@
     tesouraria: SVG('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 6V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/>'),
     cascata: SVG('<path d="M4 4h16"/><path d="M7 9h13"/><path d="M10 14h10"/><path d="M13 19h7"/>', 14),
     otb: SVG('<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'),
+    pedidoslojas: SVG('<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>'),
     admin: SVG('<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>'),
     chevron: SVG('<polyline points="6 9 12 15 18 9"/>', 14)
   };
@@ -46,6 +47,7 @@
     orcamento: { label: 'Budget', href: '/orcamento', can: function (p) { return p.is_admin || p.can_orcamento === true; } },
     tesouraria: { label: 'Tesouraria', href: '/tesouraria', can: function (p) { return p.is_admin || p.can_tesouraria === true; } },
     otb: { label: 'Fluxo de Caixa', href: '/fluxo-otb', can: function (p) { return p.is_admin || p.can_otb === true || p.can_otb_editar === true; } },
+    pedidoslojas: { label: 'Fluxo de Pedidos - Lojas', href: '/fluxo-pedidos', sub: true, can: function (p) { return p.is_admin || p.can_pedidos_lojas === true; } },
     dre: { label: 'DRE', href: '/dre', can: function (p) { return p.is_admin || p.can_dre !== false; } },
     cascata: { label: 'Cascata de Lucratividade', href: '/cascata', sub: true, can: function (p) { return p.is_admin || p.can_dre !== false; } },
     lancamentos: { label: 'Lançamentos', href: '/lancamentos', sub: true, can: function (p) { return p.is_admin || p.can_lancamentos === true; } },
@@ -59,7 +61,7 @@
   var SECTIONS = [
     { id: 'geral', label: 'Visão Geral', items: ['home', 'geronia'] },
     { id: 'conselho', label: 'Conselho', items: ['conselho', 'reunioes'] },
-    { id: 'financeiro', label: 'Financeiro', items: ['dre', 'bi', 'orcamento', 'tesouraria', 'otb'] },
+    { id: 'financeiro', label: 'Financeiro', items: ['dre', 'bi', 'orcamento', 'tesouraria', 'otb', 'pedidoslojas'] },
     { id: 'contabil', label: 'Contábil', items: ['resumo'] },
     { id: 'compras', label: 'Compras', items: ['calccompras', 'calcimport'] },
     { id: 'pessoal', label: 'Pessoal', items: ['funcionarios'] },
@@ -70,7 +72,7 @@
     '/': 'home', '/resumocontabil': 'resumo', '/dre': 'dre', '/lancamentos': 'lancamentos',
     '/geronia': 'geronia', '/mapa-societario': 'mapasoc', '/funcionarios': 'funcionarios',
     '/conselho': 'conselho', '/reunioes': 'reunioes', '/orcamento': 'orcamento', '/bi': 'bi', '/calculadora-importacao': 'calcimport', '/calculadora-compras': 'calccompras',
-    '/tesouraria': 'tesouraria', '/cascata': 'cascata', '/fluxo-otb': 'otb'
+    '/tesouraria': 'tesouraria', '/cascata': 'cascata', '/fluxo-otb': 'otb', '/fluxo-pedidos': 'pedidoslojas'
   };
 
   var COLLAPSED_KEY = 'safi-sidebar-collapsed-sections';

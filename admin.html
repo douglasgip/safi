@@ -788,6 +788,17 @@
           </div>
         </div>
 
+        <div class="perm-row">
+          <div>
+            <div class="perm-name">Fluxo de Pedidos - Lojas</div>
+            <div style="font-size:10.5px;color:#64748b;margin-top:2px">Lançar os pedidos de compra da ISA e da VIA e dar baixa quando chegam (compradoras)</div>
+          </div>
+          <div class="toggle-wrap" id="toggle-pedidoslojas">
+            <button type="button" class="toggle-btn active-yes" data-val="true" onclick="setToggle('pedidoslojas', true)">Sim</button>
+            <button type="button" class="toggle-btn inactive" data-val="false" onclick="setToggle('pedidoslojas', false)">Não</button>
+          </div>
+        </div>
+
         <div class="perm-row" style="flex-direction:column;align-items:flex-start;gap:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
             <div>
@@ -1090,6 +1101,7 @@ const ACCESS_DOMAINS = [
   u => u.can_orcamento === true,
   u => u.can_tesouraria === true,
   u => u.can_otb === true || u.can_otb_editar === true,
+  u => u.can_pedidos_lojas === true,
   u => u.can_reunioes === true || u.can_reunioes_editar === true,
 ];
 function computeAccessPct(u) {
@@ -1196,7 +1208,7 @@ function openCreateModal() {
   ['resumo','dre','epgip','exposicao','viacloset'].forEach(k => setToggle(k, true));
   setToggle('mapasoc', false);
   setToggle('mfa', false);
-  ['funcionarios','func-epgip','func-exposicao','func-viacloset','lancamentos','lanc-ep','lanc-gip','lanc-exposicao','lanc-viacloset','calcimport','calccompras','orcamento','tesouraria','otb','otb-editar','reunioes','reunioes-editar'].forEach(k => setToggle(k, false));
+  ['funcionarios','func-epgip','func-exposicao','func-viacloset','lancamentos','lanc-ep','lanc-gip','lanc-exposicao','lanc-viacloset','calcimport','calccompras','orcamento','tesouraria','otb','otb-editar','pedidoslojas','reunioes','reunioes-editar'].forEach(k => setToggle(k, false));
   document.getElementById('modal-error').className   = 'modal-error';
   document.getElementById('modal').classList.add('open');
   document.getElementById('f-email').focus();
@@ -1235,6 +1247,7 @@ function openEditModal(u) {
   setToggle('tesouraria',      !!u.can_tesouraria);
   setToggle('otb',             !!u.can_otb);
   setToggle('otb-editar',      !!u.can_otb_editar);
+  setToggle('pedidoslojas',    !!u.can_pedidos_lojas);
   setToggle('reunioes',        !!u.can_reunioes);
   setToggle('reunioes-editar', !!u.can_reunioes_editar);
   setToggle('lancamentos',       !!u.can_lancamentos);
@@ -1289,6 +1302,7 @@ document.getElementById('user-form').addEventListener('submit', async e => {
     can_tesouraria: toggleState.tesouraria,
     can_otb: toggleState.otb,
     can_otb_editar: toggleState['otb-editar'],
+    can_pedidos_lojas: toggleState.pedidoslojas,
     can_reunioes: toggleState.reunioes,
     can_reunioes_editar: toggleState['reunioes-editar'],
     can_lancamentos:       toggleState.lancamentos,

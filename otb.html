@@ -87,6 +87,8 @@
     .t-otb input.cel.pend { border-color: rgba(251,191,36,0.6); background: rgba(251,191,36,0.08); }
     .t-otb input.cel.err { border-color: #f87171; background: rgba(248,113,113,0.12); }
     .t-otb .vz { color: #334155; }
+    .t-otb td.auto { color: #7dd3fc; font-style: italic; }
+    .t-otb .fonte-ped { font-size: 9.5px; font-weight: 700; color: #7dd3fc; text-decoration: none; border: 1px solid rgba(125,211,252,0.35); border-radius: 999px; padding: 1px 6px; margin-left: 4px; }
     .ot-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 150; display: none; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: rgba(8,11,20,0.96); border-top: 1px solid rgba(251,191,36,0.35); backdrop-filter: blur(10px); }
     .ot-barra.on { display: flex; }
     .ot-barra span { color: #fcd34d; font-size: 13px; font-weight: 700; }
@@ -248,6 +250,20 @@
       return { gravar, apagar };
     }
 
+    // 22/12/2026: a linha "Pedidos a faturar" das Lojas (fonte 'pedidos_lojas') vem do Fluxo de Pedidos - Lojas.
+    // Nos meses em que a loja tem pedido lançado, vale o saldo aberto de lá (e a célula fica travada);
+    // sem pedido lançado, continua o valor digitado. Devolve as chaves que vieram de lá.
+    function aplicarPedidos(linhas, val, saldos) {
+      const auto = {};
+      linhas.filter(l => l.fonte === 'pedidos_lojas').forEach(l => {
+        saldos.forEach(s => {
+          const k = chave(l.id, s.loja, String(s.mes).slice(0, 10));
+          val[k] = Number(s.saldo); auto[k] = true;
+        });
+      });
+      return auto;
+    }
+
     // ---------- PDF (08/12/2026: imprimir numa folha A4) ----------
     // Letra da tabela conforme o número de colunas (1 + empresas x meses): 3 meses cabem folgados; 12 meses, em letra miúda.
     function fontePdfOtb(nCols) { return nCols <= 7 ? 8 : nCols <= 13 ? 6.8 : nCols <= 19 ? 5.8 : 5; }
@@ -287,6 +303,8 @@
     let EDIT = {};     // digitado e ainda não salvo
     let MESES = [];
     let VAL_ATUAL = {}; // valores do mês atual (para os cards, quando o mês atual não está no período da tabela)
+    let SALDOS_PED = []; // saldo aberto do Fluxo de Pedidos - Lojas por loja e mês
+    let AUTO = {};       // células que vêm do Fluxo de Pedidos (não editáveis)
 
     function efetivos() {
       const v = Object.assign({}, VAL);
@@ -306,12 +324,18 @@
       }
       VAL = {};
       out.forEach(r => { VAL[chave(r.linha_id, r.empresa, r.mes)] = Number(r.valor); });
+      AUTO = aplicarPedidos(LINHAS, VAL, SALDOS_PED);
+    }
+    async function buscarPedidos() {
+      const { data, error } = await sb.rpc('pedidos_lojas_saldo');
+      SALDOS_PED = error ? [] : (data || []);
     }
     async function buscarMesAtual() {
       const { data, error } = await sb.from('otb_valores').select('linha_id,empresa,mes,valor').eq('mes', mesAtual(0) + '-01');
       if (error) throw error;
       VAL_ATUAL = {};
       data.forEach(r => { VAL_ATUAL[chave(r.linha_id, r.empresa, r.mes)] = Number(r.valor); });
+      aplicarPedidos(LINHAS, VAL_ATUAL, SALDOS_PED.filter(x => String(x.mes).slice(0, 10) === mesAtual(0) + '-01'));
     }
     async function buscarLinhas() {
       const { data, error } = await sb.from('otb_linhas').select('*').order('ordem');
@@ -321,6 +345,7 @@
 
     // ---------- tela ----------
     function celula(k, v) {
+      if (AUTO[k]) return '<td class="r auto" title="Vem do Fluxo de Pedidos - Lojas (saldo aberto)">' + fmt(v) + '</td>';
       if (!podeEditar) return '<td class="r' + (v == null ? ' vz' : '') + '">' + (v == null ? '—' : fmt(v)) + '</td>';
       return '<td class="r"><input class="cel' + (k in EDIT ? ' pend' : '') + '" data-k="' + esc(k) + '" inputmode="decimal" value="' + esc(fmt(v)) + '"></td>';
     }
@@ -332,7 +357,7 @@
         emps.map(() => MESES.map((m, i) => '<th class="r' + (i === 0 ? ' sep' : '') + '">' + rotMes(m) + '</th>').join('')).join('') + '</tr></thead><tbody>';
       const cols = n * emps.length + 1;
       const linhaDados = l => {
-        let s = '<tr><td>' + esc(l.nome) + '</td>';
+        let s = '<tr><td>' + esc(l.nome) + (l.fonte === 'pedidos_lojas' ? ' <a href="/fluxo-pedidos" class="fonte-ped" title="Nos meses com pedido lançado, vem do Fluxo de Pedidos - Lojas">Fluxo de Pedidos</a>' : '') + '</td>';
         emps.forEach(emp => MESES.forEach(m => { const k = chave(l.id, emp, m); s += celula(k, val[k]); }));
         return s + '</tr>';
       };
@@ -429,6 +454,7 @@
           if (error) throw error;
         }
         EDIT = {};
+        await buscarPedidos();
         await Promise.all([buscarValores(), buscarMesAtual()]);
         render();
       } catch (err) {
@@ -561,7 +587,7 @@
       try { const p = JSON.parse(localStorage.getItem(PERIODO_KEY) || 'null'); if (p && p[0] && p[1]) { de = p[0]; ate = p[1]; } } catch (e) {}
       MESES = mesesEntre(de, ate);
       g('ot-de').value = MESES[0].slice(0, 7); g('ot-ate').value = MESES[MESES.length - 1].slice(0, 7);
-      try { await Promise.all([buscarLinhas(), buscarValores(), buscarMesAtual()]); } catch (err) { g('ot-loading').textContent = 'Erro ao carregar: ' + (err.message || err); return; }
+      try { await Promise.all([buscarLinhas(), buscarPedidos()]); await Promise.all([buscarValores(), buscarMesAtual()]); } catch (err) { g('ot-loading').textContent = 'Erro ao carregar: ' + (err.message || err); return; }
       g('ot-loading').style.display = 'none';
       g('ot-main').style.display = 'block';
       render();

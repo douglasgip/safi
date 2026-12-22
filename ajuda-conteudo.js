@@ -356,10 +356,26 @@ window.SAFI_AJUDA = { telas: {
       { t: 'Ajuste as linhas', d: '<b>Editar linhas</b> em cada bloco: criar linha nova, renomear, mudar o tipo (<b>Entrada</b>, <b>Saída</b>, <b>Depois do saldo (projetada)</b> ou <b>Informativa</b>), a ordem (↑ ↓) ou ocultar.' },
     ],
     dicas: ['O botão <b>Gerar PDF</b> (no topo) cria um arquivo para imprimir em folha A4 com o período escolhido: até 3 meses cabem bem na folha em pé (vertical); com mais meses, escolha <b>horizontal</b>. Você marca o que incluir e informa a <b>finalidade</b>.', 'Cada mês fecha sozinho: <b>saldo atual do mês = entradas − saídas do próprio mês</b> (não soma o saldo do mês anterior), igual à planilha.', '<b>Saldo projetado p/ fechamento = saldo atual do mês + a receber / vendas projetadas</b>. As vendas projetadas ficam depois do saldo, fora das entradas.', 'Linhas <b>informativas</b> (Investimentos, FINIMP…) aparecem só para consulta e ficam fora da soma.', 'Linha oculta sai da tela e da soma, mas os valores ficam guardados.'],
-    naoFaz: ['Não puxa números de outras telas: tudo é digitado aqui.', 'Não lança nada no DRE.'],
+    naoFaz: ['Só a linha <b>Pedidos a faturar</b> das Lojas puxa número de outra tela (Fluxo de Pedidos - Lojas); o resto é digitado aqui.', 'Não lança nada no DRE.'],
     termos: [{ t: 'OTB', d: '"Open to buy": quanto o caixa projetado permite comprar em cada mês.' }],
     quemVe: 'Quem tem a permissão Fluxo de Caixa — ver (só olha) ou editar (digita e ajusta linhas).',
     dados: 'Cadastro próprio, célula por célula.',
+  },
+
+  pedidoslojas: {
+    titulo: 'Fluxo de Pedidos - Lojas', versao: 1,
+    resumo: 'Os pedidos de compra das lojas (<b>ISA</b> — Exposição Paulista e <b>VIA</b> — Via Closet), no lugar das planilhas "PEDIDOS DE COMPRAS". Cada pedido entra com o <b>valor total</b> e o <b>mês de entrega</b>; conforme a mercadoria chega, recebe <b>baixa</b>. O <b>saldo aberto a contabilizar</b> de cada mês vai sozinho para o Fluxo de Caixa.',
+    passos: [
+      { t: 'Escolha a loja', d: 'No topo, <b>ISA</b> ou <b>VIA</b>.' },
+      { t: 'Lance o pedido', d: 'Em <b>Novo pedido</b>: fornecedor, nº do pedido (opcional), <b>mês de entrega</b> e <b>valor total</b> (ex.: <b>15.000</b> ou <b>1.234,56</b>). Clique em <b>Lançar pedido</b>.' },
+      { t: 'Dê baixa quando chegar', d: 'Na lista, <b>Dar baixa</b>: escolha <b>Recebido</b> ou <b>Cancelado</b> e o valor. Pode ser parcial; o pedido fica "Parcial" até zerar o saldo.' },
+      { t: 'Confira o resumo', d: 'O quadro de cima mostra, por mês de entrega: <b>total pedidos a receber</b>, <b>total recebidos / cancelados</b> e o <b>saldo aberto a contabilizar</b>, igual à planilha.' },
+    ],
+    dicas: ['Errou uma baixa? Clique no pedido para ver as baixas e use <b>Desfazer</b>.', '<b>Editar</b> muda fornecedor, mês ou valor; o valor não pode ficar menor que o que já teve baixa.', 'O filtro <b>Em aberto</b> esconde os pedidos já recebidos ou cancelados por inteiro; <b>Todos</b> mostra tudo.'],
+    naoFaz: ['Não lança nada no DRE nem no estoque.', 'Não substitui a nota fiscal: a baixa é só o controle do que já chegou.'],
+    termos: [{ t: 'Saldo aberto a contabilizar', d: 'Total dos pedidos a receber − recebidos/cancelados. É o que ainda vai sair do caixa com compras.' }],
+    quemVe: 'Quem tem a permissão Fluxo de Pedidos - Lojas (as compradoras) e o admin. No Fluxo de Caixa, quem vê o Fluxo de Caixa enxerga só o saldo por mês, na linha <b>Pedidos a faturar</b> das Lojas.',
+    dados: 'Lançado aqui pelas compradoras. Nos meses com pedido lançado, a linha Pedidos a faturar do Fluxo de Caixa passa a usar esse saldo.',
   },
 
   admin: {
